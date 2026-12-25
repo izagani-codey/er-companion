@@ -51,3 +51,12 @@ Steps 2 to 6 follow the approved design plan.
 - Saving uses the browser's IndexedDB directly. Dexie and fake-indexeddb from the design plan were not needed.
 - No separate patient screen or settings screen: the board and the note cover both.
 - Our additions, not yet confirmed: limits for diastolic, litres, blood sugar, SaO2 and base excess.
+
+## Added in 0.3.0: reassessment and discharge
+
+- A finding belongs to the note it was typed in. That replaces decision 1's closing time, and keeps older notes from ever
+  changing by themselves. A test asked for in one note can be answered in a later one.
+- `note/carryForward.ts` starts the next note. Carried: background line, C/O, history, treatment (the earlier Advice lines)
+  and diagnosis, all marked until checked. Never carried: examinations, GCS, vital signs.
+- A discharge cannot be copied without a warning while a pending result or an open to-do has no follow-up.
+- `upgrade` in `patients.ts` opens patients saved by 0.2.0.

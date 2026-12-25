@@ -23,23 +23,38 @@ export interface VitalSet {
   mind: string
 }
 
-export interface Result { id: string; test: string; value: string } // no value = pending
-export interface Todo { id: string; text: string; done: boolean }
+// A finding belongs to the note it was typed in, so an older note never changes by itself.
+// A test asked for in one note can get its result in a later one. No value = pending.
+export interface Result { id: string; test: string; askedIn: string; value: string; valueIn?: string; followUp: string }
+export interface Todo { id: string; text: string; done: boolean; followUp: string }
 export type Status = 'active' | 'awaiting_results' | 'referred' | 'ready_to_go'
 
+export type NoteType = 'admission' | 'reassessment' | 'discharge'
+export type CarriedField = 'summary' | 'complaint' | 'history' | 'treatment' | 'diagnosis'
+
 export interface Note {
+  id: string
+  type: NoteType
   createdAt: number
+  carried: CarriedField[] // came from an earlier note and nobody has checked it yet
+  summary: string // reassessment: one line about the admission
   receivedIn: string
   receivedBy: string
   complaint: string
-  history: string
+  history: string // reassessment: what happened since last seen
+  vitals: VitalSet
   pocus: string
   ecg: string
+  labs: Record<string, string>
+  treatment: string // discharge: everything advised in the earlier notes
+  diagnosis: string
   advice: string // one item per line
   plan: string // one item per line
   exams: Record<string, Exam>
   addOns: string[] // ids of the extra examinations that were added
   gcs: Gcs
+  nextReviewAt?: number
+  followUp: string // discharge
   copied?: { text: string; at: number }
 }
 
@@ -50,13 +65,9 @@ export interface Patient {
   sex: '' | 'F' | 'M'
   allergies: string // blank prints NOT RECORDED
   knownCase: string
-  problem: string // working diagnosis
   status: Status
-  vitals: VitalSet
-  labs: Record<string, string>
   results: Result[]
   todos: Todo[]
-  nextReviewAt?: number
-  note: Note
+  notes: Note[] // oldest first, the admission is always number 0
   expiresAt: number
 }

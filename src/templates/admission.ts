@@ -1,4 +1,4 @@
-import type { Note, Patient, VitalSet } from '../types'
+import type { Note, NoteType, Patient, VitalSet } from '../types'
 
 export interface ExamPart { label: string; boxes: { id: string; name: string }[] }
 export interface ExamTemplate { id: string; label: string; inList: string; normal: string; prompts?: string; parts?: ExamPart[]; normalParts?: Record<string, string>; addOn?: true }
@@ -60,11 +60,12 @@ export const blankVitals: VitalSet = {
 
 export const HOURS_48 = 48 * 60 * 60 * 1000
 
-const blankNote = (createdAt: number): Note => ({
-  createdAt, receivedIn: '', receivedBy: '', complaint: '', history: '', pocus: '', ecg: '', advice: '', plan: '', exams: {}, addOns: [], gcs: {},
+export const blankNote = (type: NoteType, createdAt: number): Note => ({
+  id: crypto.randomUUID(), type, createdAt, carried: [], summary: '', receivedIn: '', receivedBy: '', complaint: '', history: '', vitals: blankVitals,
+  pocus: '', ecg: '', labs: {}, treatment: '', diagnosis: '', advice: '', plan: '', exams: {}, addOns: [], gcs: {}, followUp: '',
 })
 
 export const blankPatient = (now: number): Patient => ({
-  id: crypto.randomUUID(), bedLabel: '', age: '', sex: '', allergies: '', knownCase: '', problem: '', status: 'active',
-  vitals: blankVitals, labs: {}, results: [], todos: [], note: blankNote(now), expiresAt: now + HOURS_48,
+  id: crypto.randomUUID(), bedLabel: '', age: '', sex: '', allergies: '', knownCase: '', status: 'active',
+  results: [], todos: [], notes: [blankNote('admission', now)], expiresAt: now + HOURS_48,
 })

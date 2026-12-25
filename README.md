@@ -1,11 +1,13 @@
 # ER companion
 
-An offline notebook for writing emergency department notes. Keep several patients open at once, type each admission,
-watch the finished note build itself beside the form, and copy it as plain text.
+An offline notebook for writing emergency department notes: admission, reassessment and discharge. Type the admission once.
+The reassessment and discharge start from it, and the finished note builds itself beside the form, ready to copy as plain text.
 
 - **Works without internet.** The whole app is one file.
 - **Private.** Patients stay on your computer. The app's window is cut off from the internet.
 - **It saves as you type.** Each patient is deleted 48 hours after the last edit, unless you choose to keep it longer.
+- **Several patients at once,** each in its own tab, with a board that puts overdue reviews first.
+- **Copied text is marked** in blue until you check it. Examination findings are never copied into a new note.
 - **Nothing is assumed.** An examination you did not do prints as "Not examined", and missing allergies print as "NOT RECORDED".
 
 > **Test version: use made-up patients only.** Some of the clinical wording is still sample text that nobody has checked. This is not a medical record or a diagnosis tool.

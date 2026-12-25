@@ -1,13 +1,13 @@
 import { useId, useState, type ReactNode } from 'react'
 
 // Spellcheck is on while typing. The preview is not editable, so it never shows red lines.
-interface FieldProps { label: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number; maxLength?: number; after?: ReactNode }
+interface FieldProps { label: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number; maxLength?: number; after?: ReactNode; carried?: { from: string; accept: string; onAccept: () => void } }
 
-export function Field({ label, value, onChange, hint, rows, maxLength, after }: FieldProps) {
+export function Field({ label, value, onChange, hint, rows, maxLength, after, carried }: FieldProps) {
   const id = useId()
   const shared = { id, value, placeholder: hint, maxLength, autoComplete: 'off', spellCheck: true }
   return (
-    <div className="field">
+    <div className={carried ? 'field carried' : 'field'}>
       <label htmlFor={id}>{label}</label>
       <div className="with-after">
         {rows
@@ -15,6 +15,7 @@ export function Field({ label, value, onChange, hint, rows, maxLength, after }: 
           : <input {...shared} onChange={e => onChange(e.target.value)} />}
         {after}
       </div>
+      {carried && <p>{carried.from} <button type="button" onClick={carried.onAccept}>{carried.accept}</button> or type to change it</p>}
     </div>
   )
 }

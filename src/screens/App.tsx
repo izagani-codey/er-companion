@@ -1,22 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { clock } from '../note/renderNote'
-import { edited, expired } from '../patients'
+import { edited, expired, reviewAt, upgrade } from '../patients'
 import { load, loadAll, onChangeElsewhere, remove, save } from '../store'
 import { blankPatient } from '../templates/admission'
 import type { Patient } from '../types'
 import { Board } from './Board'
-import { Editor } from './Editor'
+import { PatientView } from './PatientView'
 
 const HIDE_AFTER = 5 * 60 * 1000
 
 /** Leaving a box first adds whatever was still being typed in it. */
-const finishTyping = () => (document.activeElement as HTMLElement | null)?.blur()
-
-// A patient saved by an older version may lack newer fields.
-const complete = (p: Patient): Patient => {
-  const blank = blankPatient(p.note.createdAt)
-  return { ...blank, ...p, vitals: { ...blank.vitals, ...p.vitals }, note: { ...blank.note, ...p.note } }
-}
+export const finishTyping = () => (document.activeElement as HTMLElement | null)?.blur()
 
 export function App() {
   const [patients, setPatients] = useState<Patient[]>()
@@ -42,13 +36,17 @@ export function App() {
   const add = () => { const p = blankPatient(Date.now()); go(p.id); show([...latest.current, p]) }
 
   useEffect(() => {
-    loadAll().then(list => show([...list.map(complete), ...latest.current]), () => { show(latest.current); failed() })
+    loadAll().then(list => {
+      const upgraded = list.map(upgrade)
+      show([...upgraded, ...latest.current])
+      upgraded.forEach((p, i) => { if (!list[i]!.notes) save(p).catch(failed) }) // written by an older version
+    }, () => { show(latest.current); failed() })
     onChangeElsewhere(id => {
       load(id).then(found => {
         const others = latest.current.filter(p => p.id !== id)
         if (!found) show(others)
-        else if (others.length === latest.current.length) show([...others, complete(found)])
-        else show(latest.current.map(p => (p.id === id ? complete(found) : p)))
+        else if (others.length === latest.current.length) show([...others, upgrade(found)])
+        else show(latest.current.map(p => (p.id === id ? upgrade(found) : p)))
       }, failed)
     })
     navigator.storage?.persist?.().catch(() => {})
@@ -79,7 +77,7 @@ export function App() {
     return () => window.removeEventListener('keydown', show, true)
   }, [hidden])
 
-  const tabs = [...(patients ?? [])].sort((a, b) => a.note.createdAt - b.note.createdAt)
+  const tabs = [...(patients ?? [])].sort((a, b) => a.notes[0]!.createdAt - b.notes[0]!.createdAt)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const digit = e.altKey && !e.ctrlKey && e.code.match(/^Digit(\d)$/)?.[1]
@@ -107,7 +105,7 @@ export function App() {
           <button type="button" aria-current={!open || undefined} onClick={() => go(undefined)}>Board</button>
           {tabs.map((p, i) => (
             <button type="button" key={p.id} aria-current={p === open || undefined} title={i < 9 ? `Alt ${i + 1}` : undefined} onClick={() => go(p.id)}>
-              {p.bedLabel.trim() || 'New patient'}{p.nextReviewAt !== undefined && p.nextReviewAt <= now && <em>late</em>}
+              {p.bedLabel.trim() || 'New patient'}{(reviewAt(p) ?? Infinity) <= now && <em>late</em>}
             </button>
           ))}
           <button type="button" className="new" onClick={add}>+ New patient</button>
@@ -116,7 +114,7 @@ export function App() {
         <span>Test version {__APP_VERSION__}. Made-up patients only.</span>
       </header>
       {patients && (open
-        ? <Editor key={open.id} patient={open} all={patients} onChange={f => change(open.id, f)} />
+        ? <PatientView key={open.id} patient={open} all={patients} onChange={f => change(open.id, f)} />
         : <Board patients={patients} now={now} onOpen={go} onAdd={add} onChange={change} onDelete={drop} />)}
       {hidden && <button type="button" className="cover" onClick={() => setHidden(false)}>Hidden. Press any key to show</button>}
     </div>

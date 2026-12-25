@@ -1,10 +1,11 @@
 import { Fragment, useEffect } from 'react'
 import { clock, renderNote, toText } from '../note/renderNote'
-import { howLong, keepLonger, sortForBoard, whenDue } from '../patients'
+import { howLong, keepLonger, reviewAt, sortForBoard, whenDue } from '../patients'
 import type { Patient, Status } from '../types'
 import { AddBox } from './fields'
 
 export const statuses: [Status, string][] = [['active', 'Active'], ['awaiting_results', 'Awaiting results'], ['referred', 'Referred'], ['ready_to_go', 'Ready to go']]
+const lastDiagnosis = (p: Patient) => p.notes.findLast(n => n.diagnosis.trim())?.diagnosis ?? p.notes[0]!.complaint.split('\n')[0]
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`
 
 interface BoardProps { patients: Patient[]; now: number; onOpen: (id: string) => void; onAdd: () => void; onChange: (id: string, f: (p: Patient) => Patient) => void; onDelete: (ids: string[]) => void }
@@ -21,10 +22,10 @@ export function Board({ patients, now, onOpen, onAdd, onChange, onDelete }: Boar
   }, [onAdd])
 
   const list = sortForBoard(patients)
-  const late = list.filter(p => p.nextReviewAt !== undefined && whenDue(p.nextReviewAt, now).late).length
+  const late = list.filter(p => reviewAt(p) !== undefined && whenDue(reviewAt(p)!, now).late).length
   const askDelete = (p: Patient) => {
-    const uncopied = p.note.copied?.text !== toText(renderNote(p))
-    if (confirm(`Delete ${p.bedLabel.trim() || 'this patient'}?\n\nThe note and to-dos go with it. There is no undo.${uncopied ? '\n\nThe latest version of this note has not been copied.' : ''}`)) onDelete([p.id])
+    const uncopied = p.notes.filter(n => n.copied?.text !== toText(renderNote(p, n))).map(n => n.type)
+    if (confirm(`Delete ${p.bedLabel.trim() || 'this patient'}?\n\nAll notes and to-dos go with it. There is no undo.${uncopied.length ? `\n\nNot copied in its latest version: ${uncopied.join(', ')}.` : ''}`)) onDelete([p.id])
   }
 
   return (
@@ -35,17 +36,20 @@ export function Board({ patients, now, onOpen, onAdd, onChange, onDelete }: Boar
       </div>
       {!list.length && <p>Press N to add one. You can have as many open as you like, each in its own tab.</p>}
       {list.map((p, i) => {
-        const due = p.nextReviewAt === undefined ? undefined : whenDue(p.nextReviewAt, now)
+        const review = reviewAt(p)
+        const due = review === undefined ? undefined : whenDue(review, now)
+        const newest = p.notes[p.notes.length - 1]!
         const left = p.expiresAt - now
         return (
           <Fragment key={p.id}>
             {late > 0 && i === late && <div className="now">{clock(now)} now</div>}
             <article className={due?.late ? 'late' : ''}>
               <button type="button" className="open" onClick={() => onOpen(p.id)}>
-                <span className="due">{due ? <>{clock(p.nextReviewAt!)}<small>{due.text}</small></> : <small>No review set</small>}</span>
+                <span className="due">{due ? <>{clock(review!)}<small>{due.text}</small></> : <small>No review set</small>}</span>
                 <strong>{p.bedLabel.trim() || 'New patient'}</strong>
-                <span><b>{p.problem.trim() || p.note.complaint.split('\n')[0] || 'No diagnosis yet'}</b>
-                  <small>{[`${p.age.trim()}${p.sex}`, p.allergies.trim() && `allergies ${p.allergies.trim()}`].filter(Boolean).join(', ')}{!p.allergies.trim() && <>{(p.age.trim() || p.sex) && ', '}<b className="todo">allergies not recorded</b></>}</small></span>
+                <span><b>{lastDiagnosis(p) || 'No diagnosis yet'}</b>
+                  <small>{[`${p.age.trim()}${p.sex}`, p.allergies.trim() && `allergies ${p.allergies.trim()}`].filter(Boolean).join(', ')}{!p.allergies.trim() && <>{(p.age.trim() || p.sex) && ', '}<b className="todo">allergies not recorded</b></>}</small>
+                  {newest.type !== 'admission' && <small className="block">{newest.type === 'discharge' ? 'Discharge started' : 'Reassessed'} {clock(newest.createdAt)}</small>}</span>
               </button>
               <select aria-label="Status" value={p.status} onChange={e => onChange(p.id, old => ({ ...old, status: e.target.value as Status }))}>
                 {statuses.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
@@ -74,7 +78,7 @@ export function Todos({ patient, onChange }: { patient: Patient; onChange: (f: (
           {t.text}
         </label>
       ))}
-      <AddBox label="Add a to-do" hint="Add a to-do, then Enter" onAdd={text => onChange(p => ({ ...p, todos: [...p.todos, { id: crypto.randomUUID(), text, done: false }] }))} />
+      <AddBox label="Add a to-do" hint="Add a to-do, then Enter" onAdd={text => onChange(p => ({ ...p, todos: [...p.todos, { id: crypto.randomUUID(), text, done: false, followUp: '' }] }))} />
     </div>
   )
 }

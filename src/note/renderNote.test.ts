@@ -1,25 +1,29 @@
 import { expect, test } from 'vitest'
 import { blankPatient, blankVitals, exams } from '../templates/admission'
-import type { Exam, Note, Patient } from '../types'
+import type { Exam, Note, Patient, Result } from '../types'
+import { carryForward } from './carryForward'
 import { findGaps, renderNote, toText } from './renderNote'
 
 const at = (h: number, m: number) => new Date(2026, 11, 25, h, m).getTime()
 const patient = (p: Partial<Patient> = {}, n: Partial<Note> = {}): Patient => {
   const blank = blankPatient(at(18, 40))
-  return { ...blank, bedLabel: 'Bed 4', allergies: 'NKDA', ...p, note: { ...blank.note, ...n } }
+  return { ...blank, bedLabel: 'Bed 4', allergies: 'NKDA', ...p, notes: [{ ...blank.notes[0]!, id: 'adm', ...n }] }
 }
 const exam = (state: Exam['state'], text = '', parts = {}): Exam => ({ state, normal: state === 'normal' ? text : '', abnormal: state === 'abnormal' ? text : '', parts })
-const text = (p: Patient) => toText(renderNote(p))
-const gaps = (p: Patient) => findGaps(p).map(g => g.message)
+const last = (p: Patient) => p.notes[p.notes.length - 1]!
+const text = (p: Patient, n = last(p)) => toText(renderNote(p, n))
+const gaps = (p: Patient, n = last(p)) => findGaps(p, n).map(g => g.message)
+const result = (test: string, value = '', more: Partial<Result> = {}): Result => ({ id: test, test, askedIn: 'adm', value, valueIn: value ? 'adm' : undefined, followUp: '', ...more })
 
 test('prints a complete admission in the order and wording of the template', () => {
   const p = patient({
-    age: '24', sex: 'F', knownCase: 'NKMI', problem: '?Appendicitis',
+    age: '24', sex: 'F', knownCase: 'NKMI',
+    results: [result('urine dip', 'clear'), result('WBC'), result('ultrasound')],
+  }, {
+    diagnosis: '?Appendicitis',
     vitals: { ...blankVitals, takenAt: at(18, 45), sbp: '112', dbp: '70', pulse: '104', rr: '18', spo2: '98', oxygen: 'room air', temp: { typed: '37.9', unit: '°C', was: '' }, mind: 'alert' },
     labs: { na: '138', k: '4.1', ph: '7.32', paco2: '48', be: '-3' },
-    results: [{ id: '1', test: 'urine dip', value: 'clear' }, { id: '2', test: 'WBC', value: '' }, { id: '3', test: 'ultrasound', value: '' }],
     nextReviewAt: at(21, 40),
-  }, {
     receivedIn: 'a wheelchair', receivedBy: 'family', complaint: 'Vomiting and RIF pain, 1 day', history: 'Central pain, moved to RIF.\nVomited x3.',
     pocus: 'Free fluid in RIF\nNo pericardial fluid', ecg: 'Sinus tachycardia, no ST change',
     advice: 'IV fluids\nNBM', plan: 'Surgical review\n\nRepeat vitals hourly',
@@ -54,7 +58,7 @@ Advice: IV fluids
 P: 1. Surgical review
    2. Repeat vitals hourly
 Next review: 21:40`)
-  expect(findGaps(p)).toEqual([])
+  expect(gaps(p)).toEqual([])
 })
 
 test('the normal sentences from the template', () => {
@@ -88,7 +92,7 @@ test('an untouched examination prints as not examined and never as normal', () =
 
 test('missing allergies print NOT RECORDED, are marked, and are listed as a gap', () => {
   for (const allergies of ['', '   ']) {
-    expect(renderNote(patient({ allergies })).find(l => l.text === 'Allergies: NOT RECORDED')?.missing).toBe(true)
+    expect(renderNote(patient({ allergies }), last(patient({ allergies }))).find(l => l.text === 'Allergies: NOT RECORDED')?.missing).toBe(true)
     expect(gaps(patient({ allergies }))).toContain('Allergies not recorded')
   }
 })
@@ -134,13 +138,13 @@ test('an age that is not in years keeps its unit', () => {
 })
 
 test('an impossible lab value is left out and listed, a value without agreed limits prints as typed', () => {
-  const p = patient({ labs: { ph: '735', na: '1380', k: '<2.0', pao2: '90' } })
+  const p = patient({}, { labs: { ph: '735', na: '1380', k: '<2.0', pao2: '90' } })
   expect(text(p)).toContain('   Chem8: K <2.0\n   ABG: PaO2 90 mmHg')
   expect(gaps(p)).toEqual(['Na 1380 is not possible', 'pH 735 is not possible'])
 })
 
 test('lists a missing bed label, impossible vital signs, missing litres and an unfinished GCS', () => {
-  const p = patient({ bedLabel: '', vitals: { ...blankVitals, takenAt: at(18, 45), pulse: '1180', sbp: '112', oxygen: 'oxygen', grbs: { typed: '5.5', unit: 'mg/dL', was: '' } } }, { gcs: { eyes: 4 } })
+  const p = patient({ bedLabel: '' }, { vitals: { ...blankVitals, takenAt: at(18, 45), pulse: '1180', sbp: '112', oxygen: 'oxygen', grbs: { typed: '5.5', unit: 'mg/dL', was: '' } }, gcs: { eyes: 4 } })
   expect(gaps(p)).toEqual([
     'No bed label', 'BP needs both numbers', 'Pulse 1180 is not possible', 'How many litres of oxygen?',
     'GRBS 5.5 mg/dL is not possible. Did you mean mmol/L?', 'GCS is incomplete',
@@ -150,6 +154,119 @@ test('lists a missing bed label, impossible vital signs, missing litres and an u
 
 test('warns about an ID card or phone number anywhere in the note or the to-dos', () => {
   expect(gaps(patient({}, { history: 'Seen before, card A123456' }))).toEqual(['A123456 looks like an ID card number'])
-  expect(gaps(patient({ todos: [{ id: '1', text: 'Call son 7771234', done: false }] }))).toEqual(['7771234 looks like a phone number'])
-  expect(gaps(patient({ labs: { k: '4.1' } }, { history: 'Took 1000000 units, weighs 12345678 g' }))).toEqual(['1000000 looks like a phone number'])
+  expect(gaps(patient({ todos: [{ id: '1', text: 'Call son 7771234', done: false, followUp: '' }] }))).toEqual(['7771234 looks like a phone number'])
+  expect(gaps(patient({}, { labs: { k: '4.1' }, history: 'Took 1000000 units, weighs 12345678 g' }))).toEqual(['1000000 looks like a phone number'])
+})
+
+const vitals = (h: number, m: number, pulse: string) => ({ ...blankVitals, takenAt: at(h, m), pulse })
+/** One patient with an admission at 18:40, as every later note finds it. */
+const admitted = (p: Partial<Patient> = {}, n: Partial<Note> = {}) => patient({
+  age: '24', sex: 'F', knownCase: 'NKMI', results: [result('urine dip', 'clear'), result('WBC'), result('ultrasound')], ...p,
+}, {
+  complaint: 'Vomiting and RIF pain', history: 'Moved to RIF.', diagnosis: '?Appendicitis', advice: 'IV fluids\nNBM', vitals: vitals(18, 45, '104'),
+  exams: { abdomen: exam('abnormal', 'RIF tenderness, no guarding') }, labs: { na: '138' }, ecg: 'Sinus rhythm', nextReviewAt: at(21, 40), ...n,
+})
+const next = (p: Patient, type: 'reassessment' | 'discharge', time: number, n: Partial<Note> = {}): Patient => ({ ...p, notes: [...p.notes, { ...carryForward(p, type, time), id: `${type}${p.notes.length}`, ...n }] })
+
+test('a new reassessment starts from the admission, with nothing examined', () => {
+  const p = next(admitted(), 'reassessment', at(22, 10))
+  expect(text(p)).toBe(`REASSESSMENT  Bed 4  25/12/2026 22:10
+Background: 24F, K/C/O NKMI, admitted 18:40 with Vomiting and RIF pain
+Allergies: NKDA
+O:
+   Not examined: CVS, respiratory, abdomen, neurological, skin
+Pending: WBC, ultrasound
+A: ?Appendicitis`)
+  expect(last(p).carried).toEqual(['summary', 'diagnosis'])
+  expect(renderNote(p, last(p)).filter(l => l.carried).map(l => l.text.split(':')[0])).toEqual(['Background', 'A'])
+})
+
+test('a finished reassessment prints what is new, and the admission stays exactly as it was', () => {
+  const before = admitted()
+  const p = next({ ...before, results: [result('urine dip', 'clear'), result('WBC', '16.2', { valueIn: 'reassessment1' }), result('ultrasound')] }, 'reassessment', at(22, 10), {
+    history: 'Pain worse, vomited x2', vitals: { ...vitals(22, 10, '118'), rr: '22' }, exams: { abdomen: exam('abnormal', 'RIF guarding') }, labs: { ph: '7.32' }, ecg: 'Sinus tachycardia',
+    diagnosis: '?Appendicitis, worse', advice: 'IV antibiotics', plan: 'Surgical review now', nextReviewAt: at(23, 10), carried: [],
+  })
+  expect(text(p)).toBe(`REASSESSMENT  Bed 4  25/12/2026 22:10
+Background: 24F, K/C/O NKMI, admitted 18:40 with Vomiting and RIF pain
+Allergies: NKDA
+S: Pain worse, vomited x2
+O: Vitals 22:10: HR 118 bpm, RR 22/min
+   Abdomen: RIF guarding
+   Not examined: CVS, respiratory, neurological, skin
+ECG interpretation: Sinus tachycardia
+New labs:
+   ABG: pH 7.32
+   WBC 16.2
+Pending: ultrasound
+A: ?Appendicitis, worse
+Advice: IV antibiotics
+P: 1. Surgical review now
+Next review: 23:10`)
+  expect(text(p, p.notes[0])).toBe(text(before))
+})
+
+test('a new discharge gathers history, results and treatment from every earlier note', () => {
+  const p = next(next({ ...admitted(), results: [result('urine dip', 'clear'), result('WBC', '16.2', { valueIn: 'reassessment1' })] }, 'reassessment', at(20, 30), {
+    history: 'Pain settled', vitals: vitals(20, 30, '80'), labs: { na: '140' }, exams: { abdomen: exam('normal', 'Soft') }, diagnosis: 'Left ureteric stone', advice: 'NBM\nIbuprofen', pocus: 'No hydronephrosis',
+  }), 'discharge', at(23, 20))
+  expect(text(p)).toBe(`DISCHARGE  Bed 4  25/12/2026 23:20
+24F
+Allergies: NKDA
+K/C/O: NKMI
+C/O: Vomiting and RIF pain
+- Moved to RIF.
+- 20:30: Pain settled
+POCUS/FAST 20:30: No hydronephrosis
+ECG interpretation 18:40: Sinus rhythm
+Labs:
+   Chem8 18:40: Na 138
+   Chem8 20:30: Na 140
+   urine dip clear, WBC 16.2
+Treatment given: IV fluids
+   NBM
+   Ibuprofen
+Last vitals 20:30: HR 80 bpm
+O/E:
+   Not examined: CVS, respiratory, abdomen, neurological, skin
+Final diagnosis: Left ureteric stone`)
+  expect(last(p).carried).toEqual(['complaint', 'history', 'treatment', 'diagnosis'])
+})
+
+test('old examination findings never print in a new note, whatever was found', () => {
+  const found = Object.fromEntries(exams.map(e => [e.id, exam('abnormal', `finding-${e.id}`, { pupils: 'finding-pupils' })]))
+  const p = admitted({}, { exams: found, addOns: exams.filter(e => e.addOn).map(e => e.id), gcs: { eyes: 2, verbal: 2, motor: 4 } })
+  for (const type of ['reassessment', 'discharge'] as const) expect(text(next(p, type, at(22, 0)))).not.toMatch(/finding|GCS/)
+})
+
+test('a new set of vital signs replaces the last one at discharge', () => {
+  expect(text(next(admitted(), 'discharge', at(23, 20), { vitals: vitals(23, 15, '76') }))).toContain('\nVitals 23:15: HR 76 bpm\n')
+})
+
+test('a later note keeps the last diagnosis that was written, even if the one before it is blank', () => {
+  const p = next(admitted(), 'reassessment', at(20, 0), { diagnosis: '' })
+  expect(last(next(p, 'discharge', at(22, 0))).diagnosis).toBe('?Appendicitis')
+})
+
+test('blank things are not marked as carried', () => {
+  expect(last(next(patient(), 'discharge', at(22, 0))).carried).toEqual([])
+})
+
+test('the day is shown when an earlier note is from another day', () => {
+  const morning = new Date(2026, 11, 26, 7, 0).getTime()
+  expect(text(next(admitted(), 'reassessment', morning))).toContain('admitted 25/12 18:40 with')
+  expect(text(next(admitted(), 'discharge', morning))).toContain('Last vitals 25/12 18:45: HR 104 bpm')
+})
+
+test('loose ends: a discharge says who follows up each pending result, or that nobody does', () => {
+  const p = next(admitted({ results: [result('WBC', '', { followUp: 'ward doctor, tonight' }), result('ultrasound')], todos: [
+    { id: 'a', text: 'Call surgeon', done: false, followUp: '' }, { id: 'b', text: 'Book clinic', done: false, followUp: 'reception, Monday' }, { id: 'c', text: 'Send bloods', done: true, followUp: '' },
+  ] }), 'discharge', at(23, 0), { followUp: 'Surgical clinic, 2 weeks', advice: 'Return if fever' })
+  expect(text(p)).toContain(`Pending: WBC, ward doctor, tonight
+   ultrasound, NO FOLLOW-UP SET
+Still to do: Book clinic, reception, Monday
+Advice: Return if fever
+Follow-up: Surgical clinic, 2 weeks`)
+  expect(findGaps(p, last(p)).filter(g => g.looseEnd).map(g => g.message)).toEqual(['ultrasound is pending with no follow-up', 'To-do still open: Call surgeon'])
+  expect(findGaps(p, p.notes[0]!).filter(g => g.looseEnd)).toEqual([])
 })
