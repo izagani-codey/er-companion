@@ -16,7 +16,7 @@ A private notebook for one ER doctor. Fully offline: the build is a single
 8. Spellcheck is ON in the form. The preview and the copied note never show red lines.
 9. A patient is deleted 48 hours after the last edit, never sooner. "Keep 48 hours more" can be used as often as needed.
 10. The app runs in its own browser profile (the launcher does this).
-11. No phone version, no website. A launcher updates the file from GitHub: see `launcher.md`.
+11. No phone version, no website. `launcher/launcher.ps1` installs, opens and updates it on Windows from GitHub releases: see the README. The repository has to be public, because a private one would need a password stored on her laptop.
 
 ## Step 1: admission note
 

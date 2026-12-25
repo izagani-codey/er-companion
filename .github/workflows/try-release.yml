@@ -1,0 +1,35 @@
+# Installs the newest release on a clean Windows computer exactly as the README says, opens it from the icon, and takes a picture.
+name: try release
+on:
+  release: { types: [published] }
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    steps:
+      - name: Install with the README command
+        shell: powershell
+        run: irm https://github.com/${{ github.repository }}/releases/latest/download/launcher.ps1 | iex
+      - name: Close it, then open it from the desktop icon
+        shell: powershell
+        run: |
+          Start-Sleep 8
+          Get-Process chrome, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          Invoke-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'ER companion.lnk')
+          Start-Sleep 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds.Size
+          $picture = New-Object Drawing.Bitmap $size.Width, $size.Height
+          [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $size)
+          $picture.Save("$PWD\screen.png")
+          Get-ChildItem "$env:LOCALAPPDATA\ERCompanion" | Select-Object Name, Length
+          $running = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--app=file:///*er-companion.html*' }
+          if (-not $running) { throw 'The app window did not open' }
+          if (Test-Path "$env:LOCALAPPDATA\ERCompanion\last-update-problem.txt") { throw (Get-Content "$env:LOCALAPPDATA\ERCompanion\last-update-problem.txt") }
+          "Opened by: $($running[0].ExecutablePath)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screen, path: screen.png }

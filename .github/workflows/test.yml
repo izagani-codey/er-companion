@@ -1,0 +1,21 @@
+name: test
+on: push
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+  launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test with the Windows PowerShell that comes with Windows
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File launcher\launcher.test.ps1
