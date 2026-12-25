@@ -24,6 +24,11 @@ const oneFile = (): Plugin => ({
       type: 'asset',
       fileName: 'er-companion.html',
       source: `<!doctype html>
+<!--
+ER companion
+${readFileSync('LICENSE', 'utf8')}
+Includes React:
+${readFileSync('node_modules/react/LICENSE', 'utf8')}-->
 <html lang="en-GB" translate="no">
 <head>
 <meta charset="utf-8">

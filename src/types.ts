@@ -36,6 +36,6 @@ export interface Note {
   history: string
   plan: string // one item per line
   exams: Record<string, Exam>
-  addOns: string[] // ids of the extra examinations she has added
+  addOns: string[] // ids of the extra examinations that were added
   gcs: Gcs
 }

@@ -1,40 +1,53 @@
 # ER companion
 
-A private notebook that helps one doctor write admission, reassessment and discharge notes.
-It is one offline file. Patients stay on the laptop and are never in this repository.
+An offline notebook for writing emergency department notes. Type the admission once, watch the finished note
+build itself beside the form, and copy it as plain text.
 
-**Test version: made-up patients only.** The clinical wording is sample text and nobody has checked it yet.
+- **Works without internet.** The whole app is one file.
+- **Private.** Patients stay on your computer. The app's window is cut off from the internet.
+- **Nothing is assumed.** An examination you did not do prints as "Not examined", and missing allergies print as "NOT RECORDED".
 
-## Put it on a Windows laptop (once)
+> **Test version: use made-up patients only.** Notes are not saved yet, and the clinical wording is sample text that
+> nobody has checked. This is not a medical record or a diagnosis tool.
 
-Open PowerShell from the Start menu, paste this line and press Enter:
+## Install
+
+You need Windows 10 or 11 with Chrome or Edge. Open PowerShell from the Start menu, paste this line and press Enter:
 
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; irm https://github.com/izagani-codey/er-companion/releases/latest/download/launcher.ps1 | iex
 ```
 
-It puts an **ER companion** icon on the desktop. Use that icon from then on.
-Windows 10 or 11 with Chrome or Edge is all it needs. (The first half of the line is for older Windows setups, which
-otherwise cannot connect to GitHub.)
+You get two desktop icons:
 
-## Send her an update
+| Icon | What it does |
+|---|---|
+| **ER companion** | Opens the app, with or without internet |
+| **Update ER companion** | Gets the newest version now and tells you the result |
 
-1. Raise `version` in `package.json` and commit.
-2. Run `npm run release`. It tests, builds, pushes and publishes, always as `izagani-codey`.
+## Updates
 
-The app opens straight away, with or without internet, and fetches the update behind it.
-**She sees the new version the next time she opens it.** Every download is checked before it replaces anything.
+Double-click **Update ER companion**, then close the app and open it again.
 
-To undo a bad update, delete that release on GitHub. Her laptop goes back to the one before it.
+If you never do, the app still keeps itself up to date: each time it opens it fetches any new version in the background,
+ready for the next time. Every download is checked before it replaces anything, and an open window is never touched.
 
-If updates seem stuck, look in `%LOCALAPPDATA%\ERCompanion\last-update-problem.txt`.
+If updating keeps failing, look in `%LOCALAPPDATA%\ERCompanion\last-update-problem.txt`.
 
-## Keep safe
+## Your data
 
-- Whoever controls this GitHub account controls the app on her laptop. Keep two-factor sign-in on.
-- The app runs in its own browser profile with the internet switched off, so nothing typed can leave.
-- Clearing or deleting `%LOCALAPPDATA%\ERCompanion` deletes the patients. The hospital system is the real record.
+Everything lives in `%LOCALAPPDATA%\ERCompanion`, in a browser profile used for nothing else. Deleting that folder deletes
+your notes. Use bed labels and never names: the app cannot tell if you type a name.
 
-## Work on it
+## Development
 
-`npm ci`, then `npm run dev`, `npm test` or `npm run build` (makes `dist/er-companion.html`). Decisions are in `docs/plan.md`.
+`npm ci`, then `npm run dev`, `npm test` or `npm run build` (makes `dist/er-companion.html`). Decisions are in
+[docs/plan.md](docs/plan.md).
+
+To release, raise `version` in `package.json`, commit, and run `npm run release`. To undo a bad release, delete it on
+GitHub: every copy goes back to the one before. Whoever controls the GitHub account controls everyone's app, so keep
+two-factor sign-in on.
+
+## Licence
+
+[MIT](LICENSE)

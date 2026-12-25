@@ -19,7 +19,7 @@ export function Field({ label, value, onChange, hint, rows, maxLength, after }: 
   )
 }
 
-/** Adds on Enter, and also when she clicks away, so nothing typed here is ever left out of the note. */
+/** Adds on Enter, and also on clicking away, so nothing typed here is ever left out of the note. */
 export function AddBox({ label, hint, onAdd }: { label: string; hint: string; onAdd: (text: string) => void }) {
   const [text, setText] = useState('')
   const add = () => { if (text.trim()) { onAdd(text.trim()); setText('') } }

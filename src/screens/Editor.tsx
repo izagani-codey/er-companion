@@ -244,7 +244,7 @@ export function Editor() {
 
 /** A 24-hour clock box. The browser's own time box shows AM and PM on many computers, which would not match the note. */
 function Time({ label, hideLabel, value, onChange }: { label: string; hideLabel?: boolean; value: number | undefined; onChange: (at: number | undefined) => void }) {
-  const [draft, setDraft] = useState<string>() // only while she is typing
+  const [draft, setDraft] = useState<string>() // only while typing
   const wrong = !!draft?.trim() && atTime(draft, Date.now()) === undefined
   return (
     <label className={hideLabel ? 'field time bare' : 'field time'}>

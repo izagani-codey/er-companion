@@ -1,6 +1,6 @@
 import type { Note, Patient, VitalSet } from '../types'
 
-// SAMPLE WORDING. Replace with the doctor's own template before anyone relies on it.
+// SAMPLE WORDING. Replace with the user's own template before anyone relies on it.
 export interface ExamTemplate { id: string; label: string; inList: string; normal: string; prompts: string; addOn?: true }
 
 export const exams: ExamTemplate[] = [

@@ -1,45 +1,60 @@
-# On a clean Windows computer: installs the newest release exactly as the README says, checks that an old copy
-# updates itself when opened from the icon, then takes a picture.
+# Tries the newest release on clean Windows computers, once as a new install and once as an upgrade from the first release.
 name: try release
 on:
   release: { types: [published] }
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  DOWNLOADS: https://github.com/${{ github.repository }}/releases
+defaults:
+  run:
+    shell: powershell
 jobs:
   install:
     runs-on: windows-latest
     steps:
-      - name: Install with the README command
-        shell: powershell
+      - name: Install with the README command, starting from older Windows settings
         run: |
-          [Net.ServicePointManager]::SecurityProtocol = 'Tls' # how older Windows setups start
-          $url = 'https://github.com/${{ github.repository }}/releases/latest/download/launcher.ps1'
-          try { irm $url | Out-Null; 'RESULT plain line on an older setup: worked' } catch { "RESULT plain line on an older setup: $($_.Exception.Message)" }
-          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; irm $url | iex
-          "RESULT README line on an older setup: installed = $(Test-Path "$env:LOCALAPPDATA\ERCompanion\er-companion.html")"
-      - name: Pretend an old version is installed, then open it twice from the desktop icon
-        shell: powershell
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls'
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; irm "$env:DOWNLOADS/latest/download/launcher.ps1" | iex
+      - name: Click the update icon with an old version installed, then open the app
         run: |
-          $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'ER companion.lnk'
+          $desktop = [Environment]::GetFolderPath('Desktop')
           $app = "$env:LOCALAPPDATA\ERCompanion\er-companion.html"
-          function Close-App { Get-Process chrome, msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
-          Start-Sleep 5; Close-App
-          Set-Content $app 'old version'
-          Invoke-Item $icon; Start-Sleep 9; Close-App
-          if ((Get-Item $app).Length -lt 100000) { throw 'The old version did not update' }
-          'The old version updated itself from GitHub'
-          Invoke-Item $icon; Start-Sleep 9
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds.Size
-          $picture = New-Object Drawing.Bitmap $size.Width, $size.Height
-          [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $size)
-          $picture.Save("$PWD\screen.png")
-          Get-ChildItem "$env:LOCALAPPDATA\ERCompanion" | Select-Object Name, Length
-          $running = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--app=file:///*er-companion.html*' }
-          if (-not $running) { throw 'The app window did not open' }
-          if (Test-Path "$env:LOCALAPPDATA\ERCompanion\last-update-problem.txt") { throw (Get-Content "$env:LOCALAPPDATA\ERCompanion\last-update-problem.txt") }
-          "Opened by: $($running[0].ExecutablePath)"
+          function Save-Picture($name) {
+            $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds.Size
+            $picture = New-Object Drawing.Bitmap $size.Width, $size.Height
+            [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $size)
+            $picture.Save("$PWD\$name.png")
+          }
+          function Close-Updater { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*ERCompanion\launcher.ps1" update*' } | ForEach-Object { Stop-Process $_.ProcessId -Force } }
+          Start-Sleep 4
+          Get-Process chrome, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
+          Set-Content $app 'old version'
+          Invoke-Item "$desktop\Update ER companion.lnk"; Start-Sleep 9; Save-Picture 'updated'; Close-Updater
+          if ((Get-Item $app).Length -lt 100000) { throw 'The update icon did not update' }
+          'RESULT the update icon replaced the old version'
+          Invoke-Item "$desktop\Update ER companion.lnk"; Start-Sleep 6; Save-Picture 'newest'; Close-Updater
+          Invoke-Item "$desktop\ER companion.lnk"; Start-Sleep 8; Save-Picture 'open'
+          if (-not (Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--app=file:///*er-companion.html*' })) { throw 'The app window did not open' }
+          'RESULT the app opened from its icon'
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: screen, path: screen.png }
+        with: { name: pictures, path: '*.png' }
+  upgrade:
+    runs-on: windows-latest
+    steps:
+      - name: Set up the first release, then open it twice
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; $ProgressPreference = 'SilentlyContinue'
+          $dir = New-Item "$env:LOCALAPPDATA\ERCompanion" -ItemType Directory
+          foreach ($name in 'er-companion.html', 'er-companion.ico', 'launcher.ps1') { iwr "$env:DOWNLOADS/download/v0.1.0/$name" -OutFile "$dir\$name" -UseBasicParsing }
+          foreach ($time in 1, 2) { powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\launcher.ps1"; Start-Sleep 2 }
+          $latest = irm "https://api.github.com/repos/${{ github.repository }}/releases/latest"
+          foreach ($asset in $latest.assets) {
+            if ('sha256:' + (Get-FileHash "$dir\$($asset.name)").Hash.ToLower() -ne $asset.digest) { throw "$($asset.name) is not the newest" }
+          }
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Update ER companion.lnk'))) { throw 'The update icon is missing' }
+          "RESULT 0.1.0 became $($latest.tag_name) and gained the update icon"

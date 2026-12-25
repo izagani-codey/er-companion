@@ -1,6 +1,6 @@
 # ER companion: decisions and step 1 plan
 
-A private notebook for one ER doctor. Fully offline: the build is a single
+A private notebook for emergency department notes. Fully offline: the build is a single
 `er-companion.html` that a launcher opens. Source documents: the MVP spec
 (25 Dec 2026) and the approved design plan. This file records what changed since.
 
@@ -9,14 +9,14 @@ A private notebook for one ER doctor. Fully offline: the build is a single
 1. Results get the time they were entered. A note stops picking up new results once it is copied or the next note starts.
 2. Pending results and open to-dos can hold a follow-up.
 3. Blood gas with a low or high pH that neither value explains: say so, name no cause.
-4. Delta ratio: show the number only. She writes what it means herself.
+4. Delta ratio: show the number only. The user writes what it means.
 5. No PaO2 or FiO2.
 6. Limits: pH 6.5-8.0, HCO3 1-60, Na 90-200, Cl 50-160, resp 0-80, SpO2 40-100, systolic 30-300, pulse 10-300, temp 25-45. Diastolic 10-200 is our addition.
 7. No shared-computer mode, so no first-run question.
 8. Spellcheck is ON in the form. The preview and the copied note never show red lines.
 9. A patient is deleted 48 hours after the last edit, never sooner. "Keep 48 hours more" can be used as often as needed.
 10. The app runs in its own browser profile (the launcher does this).
-11. No phone version, no website. `launcher/launcher.ps1` installs, opens and updates it on Windows from GitHub releases: see the README. The repository has to be public, because a private one would need a password stored on her laptop.
+11. No phone version, no website. `launcher/launcher.ps1` installs, opens and updates it on Windows from GitHub releases: see the README. The repository has to be public, because a private one would need a password stored on every laptop.
 
 ## Step 1: admission note
 
@@ -35,3 +35,9 @@ spaces, vital signs half typed or impossible, switching Normal to Abnormal after
 either side of midnight.
 
 Steps 2 to 6 follow the approved design plan.
+
+## Added after 0.1.0
+
+- A second desktop icon, "Update ER companion", updates on demand. It is not a button inside the app, because the app is
+  cut off from the internet, and because an icon can still repair a release that does not open.
+- MIT licence. The built file carries this licence and React's.
