@@ -10,11 +10,12 @@ It is one offline file. Patients stay on the laptop and are never in this reposi
 Open PowerShell from the Start menu, paste this line and press Enter:
 
 ```powershell
-irm https://github.com/izagani-codey/er-companion/releases/latest/download/launcher.ps1 | iex
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; irm https://github.com/izagani-codey/er-companion/releases/latest/download/launcher.ps1 | iex
 ```
 
 It puts an **ER companion** icon on the desktop. Use that icon from then on.
-Windows 10 or 11 with Chrome or Edge is all it needs.
+Windows 10 or 11 with Chrome or Edge is all it needs. (The first half of the line is for older Windows setups, which
+otherwise stop with "The request was aborted: Could not create SSL/TLS secure channel".)
 
 ## Send her an update
 

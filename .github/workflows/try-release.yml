@@ -12,7 +12,12 @@ jobs:
     steps:
       - name: Install with the README command
         shell: powershell
-        run: irm https://github.com/${{ github.repository }}/releases/latest/download/launcher.ps1 | iex
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls' # how older Windows setups start
+          $url = 'https://github.com/${{ github.repository }}/releases/latest/download/launcher.ps1'
+          try { irm $url | Out-Null; 'RESULT plain line on an older setup: worked' } catch { "RESULT plain line on an older setup: $($_.Exception.Message)" }
+          [Net.ServicePointManager]::SecurityProtocol = 'Tls12'; irm $url | iex
+          "RESULT README line on an older setup: installed = $(Test-Path "$env:LOCALAPPDATA\ERCompanion\er-companion.html")"
       - name: Pretend an old version is installed, then open it twice from the desktop icon
         shell: powershell
         run: |
