@@ -5,10 +5,10 @@
 }
 * { box-sizing: border-box; margin: 0; }
 body { font: 15px/1.45 var(--ui); color: var(--ink); background: var(--desk); font-variant-numeric: tabular-nums; }
-.app { display: grid; grid: "top top top" 46px "who who who" 50px "nav form note" 1fr / 190px minmax(480px, 1fr) minmax(380px, 34vw); height: 100vh; min-width: 1050px; }
+.app { display: grid; grid: "top top top" 46px "who who who" 50px "nav form note" 1fr / 180px minmax(390px, 1fr) minmax(320px, 34vw); height: 100vh; min-width: 890px; }
 
 header { grid-area: top; display: flex; align-items: center; gap: 22px; padding: 0 22px; background: var(--green); color: #fff; font-size: 14px; }
-h1 { font-size: 15px; } header p { flex: 1; } header span { color: #d3e8e3; }
+h1 { font-size: 15px; } header p { flex: 1; line-height: 1.25; } header span { white-space: nowrap; } header span { color: #d3e8e3; }
 .who { grid-area: who; display: flex; align-items: center; gap: 22px; padding: 0 22px; background: #fff; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
 .who strong { font-size: 22px; letter-spacing: -.015em; } .who .end { margin-left: auto; color: var(--muted); } .who .end b { color: var(--ink); }
 
@@ -24,7 +24,7 @@ h2 { font-size: 17px; letter-spacing: -.005em; margin-bottom: 8px; } h2 small { 
 .field { display: block; margin-bottom: 10px; min-width: 0; } .field > label, .field.time > span { display: block; font-size: 13.5px; color: var(--muted); margin-bottom: 3px; }
 .field.bare { margin: 0; position: relative; } .field.bare > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .row { display: grid; grid-template-columns: 1fr 1fr 110px; gap: 12px; } .row .field { margin-bottom: 4px; }
-.vitals { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0 10px; } .vitals .field:nth-child(n + 7) { grid-column: span 2; }
+.vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 0 10px; } .vitals .field:nth-child(n + 7) { grid-column: span 2; }
 .with-after { display: flex; gap: 8px; align-items: flex-start; }
 .note { font-size: 13.5px; color: var(--muted); margin-bottom: 10px; }
 
@@ -43,7 +43,7 @@ button.main { background: var(--green); border-color: var(--green); color: #fff;
 button.link { border: 0; background: none; padding: 0; min-height: 26px; margin-right: 16px; color: var(--green); text-decoration: underline; text-underline-offset: 3px; font-size: 13.5px; }
 kbd { font: 500 11.5px/1 var(--ui); border: 1px solid; border-radius: 3px; padding: 2px 5px; margin-left: 6px; opacity: .8; }
 
-.choice { border: 0; padding: 0; display: flex; align-items: center; } .choice legend { float: left; width: 112px; font-weight: 600; padding: 0; }
+.choice { border: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; } .choice legend { float: left; width: 112px; font-weight: 600; padding: 0; }
 .choice > div { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; background: #fff; font-size: 14px; }
 .choice > div:focus-within { outline: 3px solid var(--ring); }
 .choice label { cursor: pointer; position: relative; } .choice label + label { border-left: 1px solid #b9c6c7; }

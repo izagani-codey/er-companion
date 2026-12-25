@@ -1,4 +1,5 @@
-# Installs the newest release on a clean Windows computer exactly as the README says, opens it from the icon, and takes a picture.
+# On a clean Windows computer: installs the newest release exactly as the README says, checks that an old copy
+# updates itself when opened from the icon, then takes a picture.
 name: try release
 on:
   release: { types: [published] }
@@ -12,14 +13,18 @@ jobs:
       - name: Install with the README command
         shell: powershell
         run: irm https://github.com/${{ github.repository }}/releases/latest/download/launcher.ps1 | iex
-      - name: Close it, then open it from the desktop icon
+      - name: Pretend an old version is installed, then open it twice from the desktop icon
         shell: powershell
         run: |
-          Start-Sleep 8
-          Get-Process chrome, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep 2
-          Invoke-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'ER companion.lnk')
-          Start-Sleep 12
+          $icon = Join-Path ([Environment]::GetFolderPath('Desktop')) 'ER companion.lnk'
+          $app = "$env:LOCALAPPDATA\ERCompanion\er-companion.html"
+          function Close-App { Get-Process chrome, msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+          Start-Sleep 5; Close-App
+          Set-Content $app 'old version'
+          Invoke-Item $icon; Start-Sleep 9; Close-App
+          if ((Get-Item $app).Length -lt 100000) { throw 'The old version did not update' }
+          'The old version updated itself from GitHub'
+          Invoke-Item $icon; Start-Sleep 9
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds.Size
           $picture = New-Object Drawing.Bitmap $size.Width, $size.Height
