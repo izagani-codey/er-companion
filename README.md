@@ -15,7 +15,7 @@ Open PowerShell from the Start menu, paste this line and press Enter:
 
 It puts an **ER companion** icon on the desktop. Use that icon from then on.
 Windows 10 or 11 with Chrome or Edge is all it needs. (The first half of the line is for older Windows setups, which
-otherwise stop with "The request was aborted: Could not create SSL/TLS secure channel".)
+otherwise cannot connect to GitHub.)
 
 ## Send her an update
 
