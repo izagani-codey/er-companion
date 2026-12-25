@@ -1,0 +1,50 @@
+import { useId, useState, type ReactNode } from 'react'
+
+// Spellcheck is on while typing. The preview is not editable, so it never shows red lines.
+interface FieldProps { label: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number; maxLength?: number; after?: ReactNode }
+
+export function Field({ label, value, onChange, hint, rows, maxLength, after }: FieldProps) {
+  const id = useId()
+  const shared = { id, value, placeholder: hint, maxLength, autoComplete: 'off', spellCheck: true }
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="with-after">
+        {rows
+          ? <textarea {...shared} rows={rows} onChange={e => onChange(e.target.value)} />
+          : <input {...shared} onChange={e => onChange(e.target.value)} />}
+        {after}
+      </div>
+    </div>
+  )
+}
+
+/** Adds on Enter, and also when she clicks away, so nothing typed here is ever left out of the note. */
+export function AddBox({ label, hint, onAdd }: { label: string; hint: string; onAdd: (text: string) => void }) {
+  const [text, setText] = useState('')
+  const add = () => { if (text.trim()) { onAdd(text.trim()); setText('') } }
+  return (
+    <input aria-label={label} placeholder={hint} value={text} autoComplete="off" spellCheck
+      onChange={e => setText(e.target.value)} onBlur={add}
+      onKeyDown={e => { if (e.key === 'Enter' && !e.ctrlKey) add() }} />
+  )
+}
+
+interface ChoiceProps<T extends string | number> { legend: string; name: string; options: readonly (readonly [T, string])[]; value: T | undefined; onChange: (v: T) => void }
+
+/** Radio buttons drawn as one strip. Arrow keys work because they are real radio buttons. */
+export function Choice<T extends string | number>({ legend, name, options, value, onChange }: ChoiceProps<T>) {
+  return (
+    <fieldset className="choice">
+      <legend>{legend}</legend>
+      <div>
+        {options.map(([v, text]) => (
+          <label key={v} data-value={v}>
+            <input type="radio" name={name} checked={value === v} onChange={() => onChange(v)} />
+            <span>{text}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
