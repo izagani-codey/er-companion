@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { Editor } from './screens/Editor'
+import { App } from './screens/App'
 import './styles.css'
 
-createRoot(document.getElementById('root')!).render(<Editor />)
+createRoot(document.getElementById('root')!).render(<App />)

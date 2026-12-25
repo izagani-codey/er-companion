@@ -1,0 +1,80 @@
+import { Fragment, useEffect } from 'react'
+import { clock, renderNote, toText } from '../note/renderNote'
+import { howLong, keepLonger, sortForBoard, whenDue } from '../patients'
+import type { Patient, Status } from '../types'
+import { AddBox } from './fields'
+
+export const statuses: [Status, string][] = [['active', 'Active'], ['awaiting_results', 'Awaiting results'], ['referred', 'Referred'], ['ready_to_go', 'Ready to go']]
+const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`
+
+interface BoardProps { patients: Patient[]; now: number; onOpen: (id: string) => void; onAdd: () => void; onChange: (id: string, f: (p: Patient) => Patient) => void; onDelete: (ids: string[]) => void }
+
+export function Board({ patients, now, onOpen, onAdd, onChange, onDelete }: BoardProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'n' || e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement).closest('input, select, textarea')) return
+      e.preventDefault()
+      onAdd()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onAdd])
+
+  const list = sortForBoard(patients)
+  const late = list.filter(p => p.nextReviewAt !== undefined && whenDue(p.nextReviewAt, now).late).length
+  const askDelete = (p: Patient) => {
+    const uncopied = p.note.copied?.text !== toText(renderNote(p))
+    if (confirm(`Delete ${p.bedLabel.trim() || 'this patient'}?\n\nThe note and to-dos go with it. There is no undo.${uncopied ? '\n\nThe latest version of this note has not been copied.' : ''}`)) onDelete([p.id])
+  }
+
+  return (
+    <main className="board">
+      <div className="title">
+        <h1>{list.length ? `${count(list.length, 'patient')}${late ? `, ${late} overdue` : ''}` : 'No patients yet'}</h1>
+        <button type="button" className="main" onClick={onAdd}>New patient <kbd>N</kbd></button>
+      </div>
+      {!list.length && <p>Press N to add one. You can have as many open as you like, each in its own tab.</p>}
+      {list.map((p, i) => {
+        const due = p.nextReviewAt === undefined ? undefined : whenDue(p.nextReviewAt, now)
+        const left = p.expiresAt - now
+        return (
+          <Fragment key={p.id}>
+            {late > 0 && i === late && <div className="now">{clock(now)} now</div>}
+            <article className={due?.late ? 'late' : ''}>
+              <button type="button" className="open" onClick={() => onOpen(p.id)}>
+                <span className="due">{due ? <>{clock(p.nextReviewAt!)}<small>{due.text}</small></> : <small>No review set</small>}</span>
+                <strong>{p.bedLabel.trim() || 'New patient'}</strong>
+                <span><b>{p.problem.trim() || p.note.complaint.split('\n')[0] || 'No diagnosis yet'}</b>
+                  <small>{[`${p.age.trim()}${p.sex}`, p.allergies.trim() && `allergies ${p.allergies.trim()}`].filter(Boolean).join(', ')}{!p.allergies.trim() && <>{(p.age.trim() || p.sex) && ', '}<b className="todo">allergies not recorded</b></>}</small></span>
+              </button>
+              <select aria-label="Status" value={p.status} onChange={e => onChange(p.id, old => ({ ...old, status: e.target.value as Status }))}>
+                {statuses.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+              </select>
+              <Todos patient={p} onChange={f => onChange(p.id, f)} />
+              <div className="keep">
+                <small className={left < 12 * 3_600_000 ? 'todo' : ''}>Deletes in {howLong(left)}</small>
+                <button type="button" onClick={() => onChange(p.id, keepLonger)}>Keep 48 hours more</button>
+                <button type="button" className="danger" onClick={() => askDelete(p)}>Delete</button>
+              </div>
+            </article>
+          </Fragment>
+        )
+      })}
+      {list.length > 1 && <button type="button" className="danger" onClick={() => { if (confirm(`Delete all ${list.length} patients and their notes?\n\nThere is no undo.`)) onDelete(list.map(p => p.id)) }}>Delete all {list.length} patients</button>}
+    </main>
+  )
+}
+
+export function Todos({ patient, onChange }: { patient: Patient; onChange: (f: (p: Patient) => Patient) => void }) {
+  return (
+    <div className="todos">
+      {patient.todos.map(t => (
+        <label key={t.id} className={t.done ? 'ticked' : ''}>
+          <input type="checkbox" checked={t.done} onChange={() => onChange(p => ({ ...p, todos: p.todos.map(x => (x.id === t.id ? { ...x, done: !x.done } : x)) }))} />
+          {t.text}
+        </label>
+      ))}
+      <AddBox label="Add a to-do" hint="Add a to-do, then Enter" onAdd={text => onChange(p => ({ ...p, todos: [...p.todos, { id: crypto.randomUUID(), text, done: false }] }))} />
+    </div>
+  )
+}

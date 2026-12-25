@@ -81,7 +81,7 @@
         Write-Host 'Looking for a new version of ER companion...'
         try {
             $latest = Update-Files
-            if ($latest.Changed) { Show-Message "Version $($latest.Version) is ready.`n`nCopy any note you still need, then close ER companion and open it again." 64 }
+            if ($latest.Changed) { Show-Message "Version $($latest.Version) is ready.`n`nClose ER companion and open it again to use it." 64 }
             else { Show-Message "You already have the newest version ($($latest.Version))." 64 }
         } catch { Show-Message "Could not update. The version you have still works.`n`nCheck the internet connection and try again.`n`n$_" 48 }
         return

@@ -10,7 +10,7 @@ A private notebook for emergency department notes. Fully offline: the build is a
 2. Pending results and open to-dos can hold a follow-up.
 3. Blood gas with a low or high pH that neither value explains: say so, name no cause.
 4. Delta ratio: show the number only. The user writes what it means.
-5. No PaO2 or FiO2.
+5. The ABG calculator has no PaO2 or FiO2. The labs section records PaO2 as a plain result.
 6. Limits: pH 6.5-8.0, HCO3 1-60, Na 90-200, Cl 50-160, resp 0-80, SpO2 40-100, systolic 30-300, pulse 10-300, temp 25-45. Diastolic 10-200 is our addition.
 7. No shared-computer mode, so no first-run question.
 8. Spellcheck is ON in the form. The preview and the copied note never show red lines.
@@ -41,3 +41,13 @@ Steps 2 to 6 follow the approved design plan.
 - A second desktop icon, "Update ER companion", updates on demand. It is not a button inside the app, because the app is
   cut off from the internet, and because an icon can still repair a release that does not open.
 - MIT licence. The built file carries this licence and React's.
+
+## Added in 0.2.0, from the user's own template
+
+- First line "Received in ... by ...", K/C/O with an NKMI button, C/O, history as dashes, vitals with units, temperature in
+  C or F, GRBS in both units, breathing (intubated, room air, oxygen with litres), Mind as free text, neurological
+  examination in parts, POCUS/FAST and ECG between examination and labs, Chem8 and ABG boxes, Advice without times.
+- Several patients open at once as tabs, and in several windows, which stay in step.
+- Saving uses the browser's IndexedDB directly. Dexie and fake-indexeddb from the design plan were not needed.
+- No separate patient screen or settings screen: the board and the note cover both.
+- Our additions, not yet confirmed: limits for diastolic, litres, blood sugar, SaO2 and base excess.

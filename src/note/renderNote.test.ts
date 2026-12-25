@@ -1,105 +1,155 @@
 import { expect, test } from 'vitest'
-import { blankNote, blankPatient, exams } from '../templates/admission'
-import type { Note, Patient } from '../types'
+import { blankPatient, blankVitals, exams } from '../templates/admission'
+import type { Exam, Note, Patient } from '../types'
 import { findGaps, renderNote, toText } from './renderNote'
 
 const at = (h: number, m: number) => new Date(2026, 11, 25, h, m).getTime()
-const patient = (p: Partial<Patient> = {}): Patient => ({ ...blankPatient(), bedLabel: 'Bed 4', allergies: 'NKDA', ...p })
-const note = (n: Partial<Note> = {}): Note => ({ ...blankNote(at(18, 40)), ...n })
-const text = (p: Patient, n: Note) => toText(renderNote(p, n))
-const gaps = (p: Patient, n: Note) => findGaps(p, n).map(g => g.message)
+const patient = (p: Partial<Patient> = {}, n: Partial<Note> = {}): Patient => {
+  const blank = blankPatient(at(18, 40))
+  return { ...blank, bedLabel: 'Bed 4', allergies: 'NKDA', ...p, note: { ...blank.note, ...n } }
+}
+const exam = (state: Exam['state'], text = '', parts = {}): Exam => ({ state, normal: state === 'normal' ? text : '', abnormal: state === 'abnormal' ? text : '', parts })
+const text = (p: Patient) => toText(renderNote(p))
+const gaps = (p: Patient) => findGaps(p).map(g => g.message)
 
-test('prints a complete admission as plain text', () => {
+test('prints a complete admission in the order and wording of the template', () => {
   const p = patient({
-    age: '24', sex: 'F', background: 'nil', problem: '?Appendicitis',
-    vitals: { takenAt: at(18, 45), sbp: '112', dbp: '70', pulse: '104', rr: '18', spo2: '98', oxygen: 'air', temp: '37.9', mind: 'A' },
+    age: '24', sex: 'F', knownCase: 'NKMI', problem: '?Appendicitis',
+    vitals: { ...blankVitals, takenAt: at(18, 45), sbp: '112', dbp: '70', pulse: '104', rr: '18', spo2: '98', oxygen: 'room air', temp: { typed: '37.9', unit: '°C', was: '' }, mind: 'alert' },
+    labs: { na: '138', k: '4.1', ph: '7.32', paco2: '48', be: '-3' },
     results: [{ id: '1', test: 'urine dip', value: 'clear' }, { id: '2', test: 'WBC', value: '' }, { id: '3', test: 'ultrasound', value: '' }],
-    treatments: [{ id: '1', at: at(18, 55), text: 'IV fluids' }],
     nextReviewAt: at(21, 40),
-  })
-  const n = note({
-    complaint: 'Vomiting and RIF pain, 1 day', history: 'Central pain, moved to RIF.', plan: 'Surgical review\n\nNBM, IV fluids',
-    exams: { abdomen: { state: 'abnormal', normal: '', abnormal: 'RIF tenderness, no guarding' }, cvs: { state: 'normal', normal: 'Heart sounds normal', abnormal: '' } },
+  }, {
+    receivedIn: 'a wheelchair', receivedBy: 'family', complaint: 'Vomiting and RIF pain, 1 day', history: 'Central pain, moved to RIF.\nVomited x3.',
+    pocus: 'Free fluid in RIF\nNo pericardial fluid', ecg: 'Sinus tachycardia, no ST change',
+    advice: 'IV fluids\nNBM', plan: 'Surgical review\n\nRepeat vitals hourly',
+    exams: { abdomen: exam('abnormal', 'RIF tenderness, no guarding'), cvs: exam('normal', 'Heart sounds S1 S2 normal') },
     gcs: { eyes: 4, verbal: 5, motor: 6 },
   })
-  expect(text(p, n)).toBe(`ADMISSION  Bed 4  25/12/2026 18:40
+  expect(text(p)).toBe(`ADMISSION  Bed 4  25/12/2026 18:40
+Received in a wheelchair by family
 24F
 Allergies: NKDA
-Background: nil
-PC: Vomiting and RIF pain, 1 day
-HPC: Central pain, moved to RIF.
-Obs 18:45: BP 112/70, HR 104, RR 18, SpO2 98% air, T 37.9, Alert
+K/C/O: NKMI
+C/O: Vomiting and RIF pain, 1 day
+- Central pain, moved to RIF.
+- Vomited x3.
+Vitals 18:45: BP 112/70 mmHg, HR 104 bpm, RR 18/min, SpO2 98% on room air, T 37.9 °C, alert
 O/E:
-   CVS: Heart sounds normal
+   CVS: Heart sounds S1 S2 normal
    Abdomen: RIF tenderness, no guarding
    GCS: 15 (E4 V5 M6)
    Not examined: respiratory, neurological, skin
-Results: urine dip clear
+POCUS/FAST: Free fluid in RIF
+   No pericardial fluid
+ECG interpretation: Sinus tachycardia, no ST change
+Labs:
+   Chem8: Na 138, K 4.1
+   ABG: pH 7.32, PaCO2 48 mmHg, BE -3 mEq/L
+   urine dip clear
 Pending: WBC, ultrasound
 Imp: ?Appendicitis
-Treatment given: 18:55 IV fluids
+Advice: IV fluids
+   NBM
 P: 1. Surgical review
-   2. NBM, IV fluids
+   2. Repeat vitals hourly
 Next review: 21:40`)
-  expect(findGaps(p, n)).toEqual([])
+  expect(findGaps(p)).toEqual([])
+})
+
+test('the normal sentences from the template', () => {
+  expect(exams.find(e => e.id === 'cvs')?.normal).toBe('Heart sounds S1 S2 normal')
+  expect(exams.find(e => e.id === 'respiratory')?.normal).toBe('B/L EAE with no added sounds')
+})
+
+test('the first line copes with only one half filled in', () => {
+  expect(text(patient({}, { receivedIn: 'ER' }))).toContain('\nReceived in ER\n')
+  expect(text(patient({}, { receivedBy: 'ambulance' }))).toContain('\nReceived by ambulance\n')
+})
+
+test('neurological prints each part that was filled in, and nothing for the rest', () => {
+  const parts = { pupils: 'BL equally reactive', 'tone-ul': 'normal', 'tone-ll': 'increased', 'power-ul': '5/5', knee: '2+', 'heel-shin': 'impaired' }
+  expect(text(patient({}, { exams: { neurological: exam('abnormal', 'Slurred speech', parts) } }))).toContain(`   Neurological:
+      Pupils: BL equally reactive
+      Tone: UL normal, LL increased
+      Power: UL 5/5
+      Reflexes: knee 2+
+      Coordination: heel-shin impaired
+      Slurred speech
+   Not examined: CVS, respiratory, abdomen, skin`)
 })
 
 test('an untouched examination prints as not examined and never as normal', () => {
-  const out = text(patient(), note())
+  const out = text(patient())
   expect(out).toContain('Not examined: CVS, respiratory, abdomen, neurological, skin')
-  for (const e of exams) expect(out).not.toContain(e.normal)
+  for (const e of exams.filter(e => e.normal)) expect(out).not.toContain(e.normal)
+  expect(out).not.toContain('Pupils')
 })
 
 test('missing allergies print NOT RECORDED, are marked, and are listed as a gap', () => {
   for (const allergies of ['', '   ']) {
-    const lines = renderNote(patient({ allergies }), note())
-    expect(lines.find(l => l.text === 'Allergies: NOT RECORDED')?.missing).toBe(true)
-    expect(gaps(patient({ allergies }), note())).toContain('Allergies not recorded')
+    expect(renderNote(patient({ allergies })).find(l => l.text === 'Allergies: NOT RECORDED')?.missing).toBe(true)
+    expect(gaps(patient({ allergies }))).toContain('Allergies not recorded')
   }
 })
 
 test('after changing Normal to Abnormal, only the abnormal text prints', () => {
-  const out = text(patient(), note({ exams: { cvs: { state: 'abnormal', normal: 'Heart sounds normal', abnormal: 'Systolic murmur' } } }))
+  const out = text(patient({}, { exams: { cvs: { state: 'abnormal', normal: 'Heart sounds normal', abnormal: 'Systolic murmur', parts: {} } } }))
   expect(out).toContain('CVS: Systolic murmur')
   expect(out).not.toContain('Heart sounds normal')
 })
 
 test('Abnormal with nothing written says so instead of disappearing', () => {
-  const n = note({ exams: { cvs: { state: 'abnormal', normal: '', abnormal: ' ' } } })
-  expect(text(patient(), n)).toContain('CVS: ABNORMAL, NOT DESCRIBED')
-  expect(gaps(patient(), n)).toContain('CVS is abnormal but not described')
+  for (const id of ['cvs', 'neurological']) {
+    const p = patient({}, { exams: { [id]: exam('abnormal', ' ', { pupils: ' ' }) } })
+    expect(text(p)).toMatch(/(CVS|Neurological): ABNORMAL, NOT DESCRIBED/)
+    expect(gaps(p)[0]).toMatch(/^(CVS|Neurological) is abnormal but not described$/)
+  }
 })
 
 test('Normal with its sentence cleared still prints the choice', () => {
-  expect(text(patient(), note({ exams: { cvs: { state: 'normal', normal: '', abnormal: '' } } }))).toContain('CVS: normal')
+  expect(text(patient({}, { exams: { cvs: exam('normal') } }))).toContain('CVS: normal')
 })
 
 test('an extra examination appears only once it is added', () => {
-  const trauma = { trauma: { state: 'abnormal' as const, normal: '', abnormal: 'Pelvis tender' } }
-  expect(text(patient(), note({ exams: trauma }))).not.toContain('Pelvis tender')
-  expect(text(patient(), note({ exams: trauma, addOns: ['trauma'] }))).toContain('Trauma: Pelvis tender')
-  expect(text(patient(), note({ addOns: ['trauma'] }))).toMatch(/Not examined: .*trauma/)
+  const trauma = { trauma: exam('abnormal', 'Pelvis tender') }
+  expect(text(patient({}, { exams: trauma }))).not.toContain('Pelvis tender')
+  expect(text(patient({}, { exams: trauma, addOns: ['trauma'] }))).toContain('Trauma: Pelvis tender')
+  expect(text(patient({}, { addOns: ['trauma'] }))).toMatch(/Not examined: .*trauma/)
 })
 
-test('text with several lines keeps its line breaks, indented under its heading', () => {
-  expect(text(patient(), note({ history: 'Pain at noon.\r\nVomited twice.\n' }))).toContain('HPC: Pain at noon.\n   Vomited twice.\n')
+test('text with several lines keeps its line breaks', () => {
+  expect(text(patient({ knownCase: 'HTN\r\nDM\n' }))).toContain('K/C/O: HTN\n   DM\n')
 })
 
 test('blank fields leave no empty headings behind', () => {
-  expect(text(patient(), note())).toBe(`ADMISSION  Bed 4  25/12/2026 18:40
+  expect(text(patient())).toBe(`ADMISSION  Bed 4  25/12/2026 18:40
 Allergies: NKDA
 O/E:
    Not examined: CVS, respiratory, abdomen, neurological, skin`)
 })
 
 test('an age that is not in years keeps its unit', () => {
-  expect(text(patient({ age: '8 months', sex: 'M' }), note())).toContain('\n8 months M\n')
+  expect(text(patient({ age: '8 months', sex: 'M' }))).toContain('\n8 months M\n')
 })
 
-test('lists a missing bed label, impossible vital signs and an unfinished GCS', () => {
-  const p = patient({ bedLabel: '', vitals: { ...blankPatient().vitals, takenAt: at(18, 45), pulse: '1180', sbp: '112' } })
-  expect(gaps(p, note({ gcs: { eyes: 4 } }))).toEqual([
-    'No bed label', 'BP needs both numbers', 'Pulse 1180 is not possible', 'GCS is incomplete',
+test('an impossible lab value is left out and listed, a value without agreed limits prints as typed', () => {
+  const p = patient({ labs: { ph: '735', na: '1380', k: '<2.0', pao2: '90' } })
+  expect(text(p)).toContain('   Chem8: K <2.0\n   ABG: PaO2 90 mmHg')
+  expect(gaps(p)).toEqual(['Na 1380 is not possible', 'pH 735 is not possible'])
+})
+
+test('lists a missing bed label, impossible vital signs, missing litres and an unfinished GCS', () => {
+  const p = patient({ bedLabel: '', vitals: { ...blankVitals, takenAt: at(18, 45), pulse: '1180', sbp: '112', oxygen: 'oxygen', grbs: { typed: '5.5', unit: 'mg/dL', was: '' } } }, { gcs: { eyes: 4 } })
+  expect(gaps(p)).toEqual([
+    'No bed label', 'BP needs both numbers', 'Pulse 1180 is not possible', 'How many litres of oxygen?',
+    'GRBS 5.5 mg/dL is not possible. Did you mean mmol/L?', 'GCS is incomplete',
   ])
-  expect(text(p, note({ gcs: { eyes: 4 } }))).not.toMatch(/1180|GCS|Obs/)
+  expect(text(p)).not.toMatch(/1180|GCS|GRBS/)
+})
+
+test('warns about an ID card or phone number anywhere in the note or the to-dos', () => {
+  expect(gaps(patient({}, { history: 'Seen before, card A123456' }))).toEqual(['A123456 looks like an ID card number'])
+  expect(gaps(patient({ todos: [{ id: '1', text: 'Call son 7771234', done: false }] }))).toEqual(['7771234 looks like a phone number'])
+  expect(gaps(patient({ labs: { k: '4.1' } }, { history: 'Took 1000000 units, weighs 12345678 g' }))).toEqual(['1000000 looks like a phone number'])
 })

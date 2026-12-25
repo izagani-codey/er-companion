@@ -1,14 +1,14 @@
 # ER companion
 
-An offline notebook for writing emergency department notes. Type the admission once, watch the finished note
-build itself beside the form, and copy it as plain text.
+An offline notebook for writing emergency department notes. Keep several patients open at once, type each admission,
+watch the finished note build itself beside the form, and copy it as plain text.
 
 - **Works without internet.** The whole app is one file.
 - **Private.** Patients stay on your computer. The app's window is cut off from the internet.
+- **It saves as you type.** Each patient is deleted 48 hours after the last edit, unless you choose to keep it longer.
 - **Nothing is assumed.** An examination you did not do prints as "Not examined", and missing allergies print as "NOT RECORDED".
 
-> **Test version: use made-up patients only.** Notes are not saved yet, and the clinical wording is sample text that
-> nobody has checked. This is not a medical record or a diagnosis tool.
+> **Test version: use made-up patients only.** Some of the clinical wording is still sample text that nobody has checked. This is not a medical record or a diagnosis tool.
 
 ## Install
 
@@ -37,7 +37,7 @@ If updating keeps failing, look in `%LOCALAPPDATA%\ERCompanion\last-update-probl
 ## Your data
 
 Everything lives in `%LOCALAPPDATA%\ERCompanion`, in a browser profile used for nothing else. Deleting that folder deletes
-your notes. Use bed labels and never names: the app cannot tell if you type a name.
+your notes, and there is no backup. Use bed labels and never names: the app cannot tell if you type a name.
 
 ## Development
 

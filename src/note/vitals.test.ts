@@ -1,10 +1,14 @@
 import { expect, test } from 'vitest'
 import { blankVitals } from '../templates/admission'
-import { atTime, checkVital, vitalsText } from './vitals'
+import type { Measure, SugarUnit, TempUnit } from '../types'
+import { atTime, checkMeasure, checkVital, inOtherUnit, switchUnit, typeTemp, vitalsText } from './vitals'
+
+const temp = (typed: string, unit: TempUnit = '°C'): Measure<TempUnit> => ({ typed, unit, was: '' })
+const sugar = (typed: string, unit: SugarUnit = 'mg/dL'): Measure<SugarUnit> => ({ typed, unit, was: '' })
 
 test.each([
   ['rr', '0', '80', '-1', '81'], ['spo2', '40', '100', '39', '101'], ['sbp', '30', '300', '29', '301'],
-  ['dbp', '10', '200', '9', '201'], ['pulse', '10', '300', '9', '301'], ['temp', '25', '45', '24.9', '45.1'],
+  ['dbp', '10', '200', '9', '201'], ['pulse', '10', '300', '9', '301'], ['litres', '0.1', '60', '0', '61'],
 ] as const)('%s accepts its limits and rejects just outside them', (key, low, high, under, over) => {
   expect(checkVital(key, low)).toBe('ok')
   expect(checkVital(key, high)).toBe('ok')
@@ -12,23 +16,64 @@ test.each([
   expect(checkVital(key, over)).toBe('impossible')
 })
 
+test.each([
+  [temp('25'), temp('45'), temp('24.9'), temp('45.1')], [temp('77', '°F'), temp('113', '°F'), temp('76.9', '°F'), temp('113.1', '°F')],
+  [sugar('10'), sugar('1000'), sugar('9'), sugar('1001')], [sugar('0.6', 'mmol/L'), sugar('55.5', 'mmol/L'), sugar('0.5', 'mmol/L'), sugar('55.6', 'mmol/L')],
+])('%j and %j are possible, just outside them is not', (low, high, under, over) => {
+  expect(checkMeasure(low)).toBe('ok')
+  expect(checkMeasure(high)).toBe('ok')
+  expect(checkMeasure(under)).toBe('impossible')
+  expect(checkMeasure(over)).toBe('impossible')
+})
+
 test('text that is not a plain number is impossible, blank is blank', () => {
   expect(checkVital('pulse', '11o')).toBe('impossible')
   expect(checkVital('pulse', '1e2')).toBe('impossible')
   expect(checkVital('pulse', '  ')).toBe('blank')
+  expect(checkMeasure(temp(' '))).toBe('blank')
 })
 
-test('prints a full set in the order of the spec example', () => {
-  expect(vitalsText({ ...blankVitals, sbp: '100', dbp: '65', pulse: '118', rr: '22', spo2: '96', oxygen: 'air', temp: '38.7', mind: 'A' }))
-    .toBe('BP 100/65, HR 118, RR 22, SpO2 96% air, T 38.7, Alert')
+test('converts temperature and blood sugar', () => {
+  expect(inOtherUnit(temp('37'))).toBe('98.6')
+  expect(inOtherUnit(temp('100.4', '°F'))).toBe('38.0')
+  expect(inOtherUnit(sugar('110'))).toBe('6.1')
+  expect(inOtherUnit(sugar('20', 'mmol/L'))).toBe('360')
+})
+
+test('switching the unit twice gives back exactly what was typed', () => {
+  for (const m of [temp('98.7', '°F'), temp('37.9'), sugar('111'), sugar('6.15', 'mmol/L')]) {
+    expect(switchUnit(switchUnit(m))).toMatchObject({ typed: m.typed, unit: m.unit })
+  }
+})
+
+test('a temperature typed in the other unit is recognised, because the two ranges never overlap', () => {
+  expect(typeTemp(temp(''), '98.6')).toEqual(temp('98.6', '°F'))
+  expect(typeTemp(temp('', '°F'), '37.5')).toEqual(temp('37.5', '°C'))
+  expect(typeTemp(temp(''), '9')).toEqual(temp('9', '°C'))
+})
+
+test('prints a full set with units', () => {
+  expect(vitalsText({ ...blankVitals, sbp: '100', dbp: '65', pulse: '118', rr: '22', spo2: '96', oxygen: 'oxygen', litres: '4', temp: temp('38.7'), grbs: sugar('110'), mind: 'drowsy but rousable' }))
+    .toBe('BP 100/65 mmHg, HR 118 bpm, RR 22/min, SpO2 96% on oxygen 4 L, T 38.7 °C, GRBS 110 mg/dL (6.1 mmol/L), drowsy but rousable')
+})
+
+test('blood sugar prints in both units, starting with the one typed', () => {
+  expect(vitalsText({ ...blankVitals, grbs: sugar('20', 'mmol/L') })).toBe('GRBS 20 mmol/L (360 mg/dL)')
+})
+
+test('prints how the patient is breathing, with or without a saturation', () => {
+  expect(vitalsText({ ...blankVitals, spo2: '98', oxygen: 'room air' })).toBe('SpO2 98% on room air')
+  expect(vitalsText({ ...blankVitals, spo2: '98', oxygen: 'intubated' })).toBe('SpO2 98% intubated')
+  expect(vitalsText({ ...blankVitals, oxygen: 'room air' })).toBe('On room air')
+  expect(vitalsText({ ...blankVitals, spo2: '98', oxygen: 'oxygen', litres: '400' })).toBe('SpO2 98% on oxygen')
 })
 
 test('leaves out what is blank, half typed or impossible', () => {
-  expect(vitalsText({ ...blankVitals, sbp: '100', pulse: '1180', rr: '22', spo2: '96' })).toBe('RR 22, SpO2 96%')
+  expect(vitalsText({ ...blankVitals, sbp: '100', pulse: '1180', rr: '22', spo2: '96', temp: temp('55'), grbs: sugar('5.5') })).toBe('RR 22/min, SpO2 96%')
 })
 
 test('leaves out a blood pressure whose lower number is not below the upper one', () => {
-  expect(vitalsText({ ...blankVitals, sbp: '65', dbp: '100', rr: '22' })).toBe('RR 22')
+  expect(vitalsText({ ...blankVitals, sbp: '65', dbp: '100', rr: '22' })).toBe('RR 22/min')
 })
 
 test('a typed time lands on the nearest day, either side of midnight', () => {
