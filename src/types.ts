@@ -39,14 +39,14 @@ export interface Note {
   createdAt: number
   carried: CarriedField[] // came from an earlier note and nobody has checked it yet
   summary: string // reassessment: background in one line
-  reason: '' | 'routine' | 'asked to review' | 'deterioration' // reassessment, like the next four
+  reason: '' | 'routine' | 'asked to review' | 'deterioration' | 'tracing after labs' | 're-evaluation' // reassessment, like the next four
   examChange: string
   fluid: string
   progress: '' | 'Better' | 'Same' | 'Worse'
   earlierIf: string
   receivedIn: string
   receivedBy: string
-  complaint: string
+  complaint: string // reassessment: new complaints
   history: string // reassessment: what happened since last seen
   vitals: VitalSet
   pocus: string

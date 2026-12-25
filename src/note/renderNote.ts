@@ -125,6 +125,7 @@ export function renderNote(p: Patient, note: Note): Line[] {
     }
     add('Background', note.summary, from('summary'))
     allergies()
+    add('New complaints', note.complaint)
     add('S', note.history)
     push([`O: ${vitalsLine(note.vitals)}`.trim()])
     const before = vitalsBefore(p, note)

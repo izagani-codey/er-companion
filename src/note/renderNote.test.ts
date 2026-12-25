@@ -186,13 +186,14 @@ A: ?Appendicitis`)
 test('a finished reassessment follows the template, and the admission stays exactly as it was', () => {
   const before = admitted()
   const p = next({ ...before, results: [result('urine dip', 'clear'), result('WBC', '16.2', { valueIn: 'reassessment1' }), result('ultrasound')] }, 'reassessment', at(22, 10), {
-    reason: 'deterioration', history: 'Pain worse, vomited x2', vitals: { ...vitals(22, 10, '118'), rr: '22' }, exams: { abdomen: exam('abnormal', 'RIF guarding') }, examChange: 'Guarding is new',
+    reason: 'tracing after labs', complaint: 'Shoulder tip pain', history: 'Pain worse, vomited x2', vitals: { ...vitals(22, 10, '118'), rr: '22' }, exams: { abdomen: exam('abnormal', 'RIF guarding') }, examChange: 'Guarding is new',
     fluid: 'In 1 L, out 300 mL', labs: { ph: '7.32' }, ecg: 'Sinus tachycardia', progress: 'Worse', diagnosis: '?Perforated appendix', plan: 'Surgical review now\nNBM', nextReviewAt: at(23, 10), earlierIf: 'SBP below 90', carried: [],
   })
   expect(text(p)).toBe(`REASSESSMENT  Bed 4  25/12/2026 10:10 PM
-Reason: deterioration
+Reason: tracing after labs
 Background: 24F, K/C/O NKMI, admitted 6:40 PM with Vomiting and RIF pain
 Allergies: NKDA
+New complaints: Shoulder tip pain
 S: Pain worse, vomited x2
 O: Vitals 10:10 PM: HR 118 bpm, RR 22/min
    Trend since 6:45 PM: HR 104 to 118
@@ -211,6 +212,11 @@ P: 1. Surgical review now
 Next review: 11:10 PM
 Earlier if: SBP below 90`)
   expect(text(p, p.notes[0])).toBe(text(before))
+})
+
+test('new complaints from a reassessment reach the discharge history, and never replace the first complaint', () => {
+  const p = next(next(admitted(), 'reassessment', at(20, 30), { complaint: 'Headache', history: 'Pain settled' }), 'discharge', at(23, 20))
+  expect(text(p)).toContain('C/O: Vomiting and RIF pain\n- Moved to RIF.\n- 8:30 PM: New complaints: Headache\n- 8:30 PM: Pain settled\n')
 })
 
 test('a second reassessment keeps the background as it was edited in the first', () => {
@@ -260,9 +266,9 @@ test('NEWS2 reads Fahrenheit, and says when oxygen scale 2 was used', () => {
 test('PICCLE is the first line of the examination', () => {
   const cvs = { cvs: exam('normal', 'Heart sounds S1 S2 normal') }
   const sentence = exams[0]!.normal
-  expect(sentence).toBe('No pallor, icterus, cyanosis, clubbing, lymphadenopathy or edema')
+  expect(sentence).toBe('No Pallor, Icterus, Cyanosis, Clubbing, Lymphadenopathy or Edema')
   expect(text(patient({}, { exams: { ...cvs, piccle: exam('normal', sentence, { pallor: 'mild' }) } }))).toContain(`O/E:\n   PICCLE: ${sentence}\n   CVS:`)
-  expect(text(patient({}, { exams: { ...cvs, piccle: exam('abnormal', 'Looks unwell', { pallor: 'mild', edema: 'both ankles' }) } }))).toContain('O/E:\n   PICCLE: pallor mild, edema both ankles. Looks unwell\n   CVS:')
+  expect(text(patient({}, { exams: { ...cvs, piccle: exam('abnormal', 'Looks unwell', { pallor: 'mild', edema: 'both ankles' }) } }))).toContain('O/E:\n   PICCLE: Pallor mild, Edema both ankles. Looks unwell\n   CVS:')
   expect(text(patient({}, { exams: { piccle: exam('abnormal') } }))).toContain('PICCLE: ABNORMAL, NOT DESCRIBED')
 })
 

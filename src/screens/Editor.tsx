@@ -23,7 +23,7 @@ const carriedNames: Record<CarriedField, [SectionId, string]> = {
   summary: ['patient', 'Background'], complaint: ['complaint', 'C/O'], history: ['history', 'History'], treatment: ['treatment', 'Treatment given'], diagnosis: ['problem', 'Diagnosis'],
 }
 
-const reasons = [['routine', 'Routine'], ['asked to review', 'Asked to review'], ['deterioration', 'Deterioration']] as const
+const reasons: [Note['reason'], string][] = [['', 'Not set'], ['routine', 'Routine'], ['asked to review', 'Asked to review'], ['deterioration', 'Deterioration'], ['tracing after labs', 'Tracing after labs'], ['re-evaluation', 'Re-evaluation']]
 const progresses = [['Better', 'Better'], ['Same', 'Same'], ['Worse', 'Worse']] as const
 const levels = [['A', 'Alert'], ['C', 'New confusion'], ['V', 'Responds to voice'], ['P', 'Responds to pain'], ['U', 'Unresponsive']] as const
 const scoreNames = { rr: 'resp', spo2: 'SpO₂', onOxygen: 'oxygen', sbp: 'BP', pulse: 'pulse', level: 'level', temp: 'temp' }
@@ -126,7 +126,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
   const status: Record<SectionId, [string, ('todo' | 'done' | 'carry')?]> = {
     patient: !patient.allergies.trim() ? ['Allergies?', 'todo'] : note.carried.includes('summary') ? ['Check', 'carry'] : ['Done', 'done'],
     complaint: field('complaint'),
-    history: field('history'),
+    history: note.carried.includes('history') ? ['Check', 'carry'] : done(note.history, type === 'reassessment' ? note.complaint : ''),
     vitals: [vitals.takenAt === undefined ? '' : clock(vitals.takenAt)],
     exam: [`${examined} of ${shown.length}`],
     tests: done(note.pocus, note.ecg),
@@ -181,7 +181,10 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
           {patient.sex !== 'M' && <label className="tick"><input type="checkbox" checked={patient.pregnant} onChange={e => changePatient({ pregnant: e.target.checked })} /> Pregnant</label>}
           <p className="note">A bed or chair, never a name. The app cannot tell if you type a name.</p>
           {type === 'reassessment' && <>
-            <Choice legend="Reason" name="reason" options={reasons} value={note.reason || undefined} onChange={reason => changeNote({ reason })} />
+            <div className="field">
+              <label htmlFor="reason">Reason</label>
+              <select id="reason" value={note.reason} onChange={e => changeNote({ reason: e.target.value as Note['reason'] })}>{reasons.map(([v, name]) => <option key={v} value={v}>{name}</option>)}</select>
+            </div>
             <Field label="Background in one line" rows={1} {...carry('summary')} />
           </>}
           {type === 'admission' && <div className="pair">
@@ -195,7 +198,10 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
         </>)}
 
         {section('complaint', '', <Field label="C/O" rows={1} {...carry('complaint', 'Fine as it is')} />)}
-        {section('history', '', <Field label={type === 'reassessment' ? 'How the patient feels, new symptoms, pain, intake, urine, nursing concerns' : 'Each line starts with a dash in the note'} rows={type === 'reassessment' ? 2 : 3} {...carry('history', 'Fine as it is')} />)}
+        {section('history', '', <>
+          {type === 'reassessment' && <Field label="New complaints" rows={1} value={note.complaint} onChange={complaint => changeNote({ complaint })} />}
+          <Field label={type === 'reassessment' ? 'How the patient feels, new symptoms, pain, intake, urine, nursing concerns' : 'Each line starts with a dash in the note'} rows={type === 'reassessment' ? 2 : 3} {...carry('history', 'Fine as it is')} />
+        </>)}
 
         {section('vitals', was ? `Last set at ${when(was.takenAt ?? earlier[earlier.length - 1]!.createdAt, note.createdAt)} underneath${type === 'discharge' ? '. It prints unless you type a new set' : ''}` : '', <>
           <div className="vitals">

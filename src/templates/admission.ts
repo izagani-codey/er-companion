@@ -15,8 +15,8 @@ const drift = [['normal', 'Normal'], ['positive', 'Positive'], ['positive, upwar
 // The rest is SAMPLE WORDING until the user replaces it.
 export const exams: ExamTemplate[] = [
   {
-    id: 'piccle', label: 'PICCLE', inList: 'PICCLE', normal: 'No pallor, icterus, cyanosis, clubbing, lymphadenopathy or edema', partsOnlyAbnormal: true,
-    parts: [several('', ['pallor', 'icterus', 'cyanosis', 'clubbing', 'lymphadenopathy', 'edema'])],
+    id: 'piccle', label: 'PICCLE', inList: 'PICCLE', normal: 'No Pallor, Icterus, Cyanosis, Clubbing, Lymphadenopathy or Edema', partsOnlyAbnormal: true,
+    parts: [{ label: '', boxes: ['Pallor', 'Icterus', 'Cyanosis', 'Clubbing', 'Lymphadenopathy', 'Edema'].map(name => ({ id: name.toLowerCase(), name })) }],
   },
   { id: 'cvs', label: 'CVS', inList: 'CVS', normal: 'Heart sounds S1 S2 normal', prompts: 'rate and rhythm, murmurs, JVP, peripheral pulses, capillary refill, oedema' },
   { id: 'respiratory', label: 'Respiratory', inList: 'respiratory', normal: 'B/L EAE with no added sounds', prompts: 'work of breathing, air entry, wheeze, crackles, percussion' },

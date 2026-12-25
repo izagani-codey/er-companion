@@ -72,3 +72,5 @@ Steps 2 to 6 follow the approved design plan.
 - Chem8 and ABG/VBG interpretation are typed by the user. A venous gas prints under venous names, without arterial ranges.
 - The reassessment follows the user's template, with the trend worked out from the earlier vital signs. It can also be the
   first note of a patient who has no admission here.
+
+In 0.4.1: two more reasons for a reassessment (tracing after labs, re-evaluation), a New complaints line, and PICCLE in capitals.

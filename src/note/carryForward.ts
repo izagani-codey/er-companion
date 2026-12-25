@@ -19,7 +19,8 @@ export function carryForward(p: Patient, type: 'reassessment' | 'discharge', now
       ?? [who(p), known && `K/C/O ${known}`, admission && `admitted ${when(admission.createdAt, now)}${complaint ? ` with ${complaint}` : ''}`].filter(Boolean).join(', ')
   } else {
     copied.complaint = admission?.complaint ?? ''
-    copied.history = p.notes.flatMap(n => linesOf(n.history).map(l => (n === admission ? l : `${clock(n.createdAt)}: ${l}`))).join('\n')
+    copied.history = p.notes.flatMap(n => (n === admission ? linesOf(n.history)
+      : [...linesOf(n.complaint).map(l => `New complaints: ${l}`), ...linesOf(n.history)].map(l => `${clock(n.createdAt)}: ${l}`))).join('\n')
     copied.treatment = [...new Set(p.notes.flatMap(n => linesOf(n.advice)))].join('\n')
   }
 
