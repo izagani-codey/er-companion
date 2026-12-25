@@ -7,7 +7,7 @@
     "dev": "vite",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
-    "release": "npm test && npm run build && gh release create v$npm_package_version dist/er-companion.html launcher/launcher.ps1 launcher/er-companion.ico --title \"Version $npm_package_version\" --generate-notes"
+    "release": "npm test && npm run build && export GH_TOKEN=$(gh auth token -u izagani-codey) && git push && gh release create v$npm_package_version dist/er-companion.html launcher/launcher.ps1 launcher/er-companion.ico --title \"Version $npm_package_version\" --generate-notes"
   },
   "dependencies": {
     "react": "^19.3.1",

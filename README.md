@@ -19,7 +19,7 @@ Windows 10 or 11 with Chrome or Edge is all it needs.
 ## Send her an update
 
 1. Raise `version` in `package.json` and commit.
-2. Run `npm run release`. It tests, builds and publishes.
+2. Run `npm run release`. It tests, builds, pushes and publishes, always as `izagani-codey`.
 
 The app opens straight away, with or without internet, and fetches the update behind it.
 **She sees the new version the next time she opens it.** Every download is checked before it replaces anything.
