@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { clock } from '../note/renderNote'
+import { clock } from '../note/vitals'
 import { edited, expired, reviewAt, upgrade } from '../patients'
 import { load, loadAll, onChangeElsewhere, remove, save } from '../store'
-import { blankPatient } from '../templates/admission'
-import type { Patient } from '../types'
+import { blankNote, blankPatient } from '../templates/admission'
+import type { NoteType, Patient } from '../types'
 import { Board } from './Board'
 import { PatientView } from './PatientView'
 
@@ -33,7 +33,12 @@ export function App() {
     for (const id of ids) remove(id).catch(failed)
   }
   const go = (id: string | undefined) => { finishTyping(); setOpenId(id) }
-  const add = () => { const p = blankPatient(Date.now()); go(p.id); show([...latest.current, p]) }
+  const add = (type: NoteType) => {
+    const now = Date.now()
+    const p = { ...blankPatient(now), notes: [blankNote(type, now)] }
+    go(p.id)
+    show([...latest.current, p])
+  }
 
   useEffect(() => {
     loadAll().then(list => {
@@ -108,7 +113,7 @@ export function App() {
               {p.bedLabel.trim() || 'New patient'}{(reviewAt(p) ?? Infinity) <= now && <em>late</em>}
             </button>
           ))}
-          <button type="button" className="new" onClick={add}>+ New patient</button>
+          <button type="button" className="new" onClick={() => add('admission')}>+ New patient</button>
         </nav>
         <p role="status">{saved === 'failed' ? <strong>NOT SAVED. Copy your notes now.</strong> : saved ? `Saved ${clock(saved)}` : ''}</p>
         <span>Test version {__APP_VERSION__}. Made-up patients only.</span>

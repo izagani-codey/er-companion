@@ -26,6 +26,9 @@ export const checkMeasure = (m: Measure<AnyUnit>) => checkNumber(m.typed, units[
 export const otherUnit = <U extends AnyUnit>(unit: U) => units[unit].other as U
 export const inOtherUnit = (m: Measure<AnyUnit>) => units[m.unit].convert(+m.typed).toFixed(units[m.unit].otherDigits)
 
+/** The value in the unit asked for. Unchanged, or converted with that unit's usual decimals. */
+export const inUnit = (m: Measure<AnyUnit>, unit: AnyUnit) => (m.unit === unit ? m.typed.trim() : inOtherUnit(m))
+
 /** Converts what is typed. Switching back gives exactly the original, not a rounded copy. */
 export function switchUnit<U extends AnyUnit>(m: Measure<U>): Measure<U> {
   const typed = m.was || (checkMeasure(m) === 'ok' ? inOtherUnit(m) : m.typed)
@@ -41,13 +44,15 @@ export function typeTemp(m: Measure<TempUnit>, typed: string): Measure<TempUnit>
 
 export const bpFits = (v: VitalSet) => checkVital('sbp', v.sbp) === 'ok' && checkVital('dbp', v.dbp) === 'ok' && +v.dbp < +v.sbp
 
+export const meanPressure = (v: VitalSet) => Math.round((+v.sbp + 2 * +v.dbp) / 3)
+
 export function vitalsText(v: VitalSet): string {
   const ok = (key: VitalKey) => checkVital(key, v[key]) === 'ok'
   const litres = ok('litres') ? ` ${v.litres.trim()} L` : ''
   const breathing = { '': '', 'room air': 'on room air', oxygen: `on oxygen${litres}`, intubated: 'intubated' }[v.oxygen]
   const alone = breathing && breathing[0]!.toUpperCase() + breathing.slice(1)
   return [
-    bpFits(v) && `BP ${v.sbp.trim()}/${v.dbp.trim()} mmHg`,
+    bpFits(v) && `BP ${v.sbp.trim()}/${v.dbp.trim()} mmHg (MAP ${meanPressure(v)})`,
     ok('pulse') && `HR ${v.pulse.trim()} bpm`,
     ok('rr') && `RR ${v.rr.trim()}/min`,
     ok('spo2') ? `SpO2 ${v.spo2.trim()}% ${breathing}`.trim() : alone,
@@ -57,14 +62,26 @@ export function vitalsText(v: VitalSet): string {
   ].filter(Boolean).join(', ')
 }
 
-const DAY = 24 * 60 * 60 * 1000
+const HOUR = 60 * 60 * 1000
+const two = (n: number) => String(n).padStart(2, '0')
+export const clock = (at: number) => { const d = new Date(at), h = d.getHours(); return `${h % 12 || 12}:${two(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}` }
 
-/** Turns "18:45", "1845" or "18.45" into a moment on the day nearest to `reference`, so night shifts cross midnight correctly. */
-export function atTime(typed: string, reference: number): number | undefined {
-  const [, h, m] = typed.trim().match(/^([01]?\d|2[0-3])[:.]?([0-5]\d)$/) ?? []
-  if (h === undefined || m === undefined) return undefined
-  const at = new Date(reference).setHours(+h, +m, 0, 0)
-  if (at - reference > DAY / 2) return at - DAY
-  if (reference - at > DAY / 2) return at + DAY
-  return at
+/**
+ * Reads "6:45 pm", "645p", "7 pm" or "18:45", on the day nearest to `reference`, so night shifts cross midnight correctly.
+ * "6:45" alone could be morning or evening: it means the last one before now, or for a review ('future') the next one.
+ */
+export function atTime(typed: string, reference: number, look: 'past' | 'future' = 'past'): number | undefined {
+  const [, hours, minutes, half] = typed.trim().match(/^(\d{1,2}?)(?:[:.]?(\d\d))?\s*(?:([ap])m?)?$/i) ?? []
+  if (hours === undefined || (minutes === undefined && !half)) return undefined
+  const [h, m] = [+hours, +(minutes ?? 0)]
+  if (m > 59 || h > 23 || (half && (h < 1 || h > 12))) return undefined
+  const on = (hour: number, from: number, to: number) => {
+    const at = new Date(reference).setHours(hour, m, 0, 0)
+    return [at - 24 * HOUR, at, at + 24 * HOUR].find(t => t - reference > from * HOUR && t - reference <= to * HOUR)
+  }
+  if (half) return on((h % 12) + (/p/i.test(half) ? 12 : 0), -12, 12)
+  if (h === 0 || h > 12 || hours.startsWith('0')) return on(h, -12, 12)
+  const slack = 1 / 6 // ten minutes, for clocks that differ a little
+  const [from, to] = look === 'past' ? [slack - 12, slack] : [-slack, 12 - slack]
+  return on(h % 12, from, to) ?? on((h % 12) + 12, from, to)
 }

@@ -60,3 +60,15 @@ Steps 2 to 6 follow the approved design plan.
   and diagnosis, all marked until checked. Never carried: examinations, GCS, vital signs.
 - A discharge cannot be copied without a warning while a pending result or an open to-do has no follow-up.
 - `upgrade` in `patients.ts` opens patients saved by 0.2.0.
+
+## Added in 0.4.0, from the user's feedback and reassessment template
+
+- Times are 12-hour. "6:45" alone means the last one for vital signs and the next one for a review; the AM/PM button swaps it.
+- NEWS2 is part of the vital signs and prints in the note. The spec kept it out of notes; the user asked for it. The scoring
+  table was checked against Chart 1 of the RCP report (2017), page 29, on 25 Dec 2026: every row matches, systolic included.
+- Our choice, not from the chart: no NEWS2 for an intubated patient.
+- PICCLE is the first line of the examination. Reflexes with root levels, plantar response for each side, pronator drift as
+  a list. The supinator box became brachioradialis (the same reflex), and the Babinski box became part of plantar response.
+- Chem8 and ABG/VBG interpretation are typed by the user. A venous gas prints under venous names, without arterial ranges.
+- The reassessment follows the user's template, with the trend worked out from the earlier vital signs. It can also be the
+  first note of a patient who has no admission here.

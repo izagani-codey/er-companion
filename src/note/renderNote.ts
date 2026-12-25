@@ -1,13 +1,13 @@
 import { gcs } from '../calc/gcs'
 import { exams, panels, type ExamTemplate, type LabField } from '../templates/admission'
 import type { CarriedField, Exam, Note, Patient, Result, VitalSet } from '../types'
-import { bpFits, checkMeasure, checkNumber, checkVital, otherUnit, vitalsText, type VitalKey } from './vitals'
+import { scoreText, trendText } from './score'
+import { bpFits, checkMeasure, checkNumber, checkVital, clock, otherUnit, vitalsText, type VitalKey } from './vitals'
 
 export interface Line { text: string; missing?: true; carried?: true }
 export interface Gap { section: string; message: string; looseEnd?: true }
 
 const two = (n: number) => String(n).padStart(2, '0')
-export const clock = (at: number) => { const d = new Date(at); return `${two(d.getHours())}:${two(d.getMinutes())}` }
 const day = (at: number) => { const d = new Date(at); return `${two(d.getDate())}/${two(d.getMonth() + 1)}` }
 const date = (at: number) => `${day(at)}/${new Date(at).getFullYear()}`
 /** The time, with the day in front when it is not the same day as `reference`. */
@@ -19,9 +19,13 @@ export const shownExams = (note: Note) => exams.filter(e => !e.addOn || note.add
 
 /** The filled-in boxes of an examination, one line for each part, then the free text. */
 export function findings(e: ExamTemplate, exam: Exam): { parts: string[]; free: string } {
-  const parts = (e.parts ?? []).flatMap(part => {
-    const filled = part.boxes.filter(b => exam.parts[b.id]?.trim()).map(b => `${b.name} ${exam.parts[b.id]!.trim()}`.trim())
-    return filled.length ? [`${part.label}: ${filled.join(', ')}`] : []
+  const boxes = e.partsOnlyAbnormal && exam.state === 'normal' ? [] : e.parts ?? []
+  const parts = boxes.flatMap(part => {
+    const typed = (id: string) => exam.parts[id]?.trim() ?? ''
+    const filled = part.boxes.filter(b => typed(b.id)).map(b => `${b.name} ${typed(b.id)}`.trim())
+    if (!filled.length) return []
+    const same = part.sides && part.boxes.every(b => typed(b.id) === typed(part.boxes[0]!.id))
+    return [`${part.label && `${part.label}: `}${same ? `${typed(part.boxes[0]!.id)} on both sides` : filled.join(', ')}`]
   })
   return { parts, free: exam.state === 'normal' ? exam.normal : exam.abnormal }
 }
@@ -33,7 +37,7 @@ const undescribed = (e: ExamTemplate, exam: Exam | undefined) => {
 
 export const checkLab = (f: LabField, typed: string) => (f.limits ? checkNumber(typed, f.limits) : typed.trim() ? 'ok' : 'blank')
 
-export const who = (p: Patient) => { const age = p.age.trim(); return /^\d+$/.test(age) ? age + p.sex : `${age} ${p.sex}`.trim() }
+export const who = (p: Patient) => { const age = p.age.trim(); return [/^\d+$/.test(age) ? age + p.sex : `${age} ${p.sex}`.trim(), p.pregnant && 'pregnant'].filter(Boolean).join(', ') }
 
 const place = (p: Patient, noteId: string | undefined) => p.notes.findIndex(n => n.id === noteId)
 const answered = (r: Result) => r.value.trim() !== ''
@@ -46,9 +50,12 @@ const answeredIn = (p: Patient, note: Note) => p.results.filter(r => answered(r)
 /** The newest vital signs from before this note. */
 export const vitalsBefore = (p: Patient, note: Note) => p.notes.slice(0, place(p, note.id)).reverse().find(n => vitalsText(n.vitals))?.vitals
 
-const panelLines = (note: Note, time = '') => panels.flatMap(({ label, fields }) => {
-  const filled = fields.filter(f => checkLab(f, note.labs[f.id] ?? '') === 'ok').map(f => `${f.name} ${note.labs[f.id]!.trim()}${f.unit ? (f.unit === '%' ? '%' : ` ${f.unit}`) : ''}`)
-  return filled.length ? [`${label}${time}: ${filled.join(', ')}`] : []
+const panelLines = (note: Note, time = '') => panels.flatMap(({ id, label, venous, fields }) => {
+  const vein = venous !== undefined && note.labs.gas === venous
+  const name = vein ? venous : label
+  const filled = fields.filter(f => checkLab(f, note.labs[f.id] ?? '') === 'ok').map(f => `${(vein && f.venous) || f.name} ${note.labs[f.id]!.trim()}${f.unit ? (f.unit === '%' ? '%' : ` ${f.unit}`) : ''}`)
+  const [meaning, ...more] = linesOf(note.labs[`${id}-text`] ?? '')
+  return [...(filled.length ? [`${name}${time}: ${filled.join(', ')}`] : []), ...(meaning ? [`${name} interpretation${time}: ${meaning}`, ...more.map(l => `   ${l}`)] : [])]
 })
 const resultList = (results: Result[]) => (results.length ? [results.map(r => `${r.test} ${r.value.trim()}`).join(', ')] : [])
 
@@ -61,11 +68,11 @@ export function renderNote(p: Patient, note: Note): Line[] {
     const [first, ...rest] = linesOf(typed)
     if (first !== undefined) push([`${indent}${label}: ${first}`, ...rest.map(l => `${indent}   ${l}`)], more)
   }
-  const block = (label: string, lines: string[]) => { if (lines.length) push([`${label}:`, ...lines.map(l => `   ${l}`)]) }
+  const block = (label: string, lines: string[], indent = '') => { if (lines.length) push([`${indent}${label}:`, ...lines.map(l => `${indent}   ${l}`)]) }
 
   const allergies = () => (p.allergies.trim() ? add('Allergies', p.allergies) : push(['Allergies: NOT RECORDED'], { missing: true }))
   const complaintAndHistory = () => { add('C/O', note.complaint, from('complaint')); push(linesOf(note.history).map(l => `- ${l}`), from('history')) }
-  const vitalsLine = (v: VitalSet, label = 'Vitals') => { const t = vitalsText(v); return t && `${label}${v.takenAt === undefined ? '' : ` ${when(v.takenAt, note.createdAt)}`}: ${t}` }
+  const vitalsLine = (v: VitalSet, label = 'Vitals') => { const t = vitalsText(v); return t && `${label}${v.takenAt === undefined ? '' : ` ${when(v.takenAt, note.createdAt)}`}: ${[t, scoreText(p, v)].filter(Boolean).join(', ')}` }
   const examination = () => {
     const untouched: string[] = []
     for (const e of shownExams(note)) {
@@ -73,7 +80,8 @@ export function renderNote(p: Patient, note: Note): Line[] {
       if (!exam || exam.state === 'not_examined') { untouched.push(e.inList); continue }
       if (undescribed(e, exam)) { push([`   ${e.label}: ABNORMAL, NOT DESCRIBED`], { missing: true }); continue }
       const { parts, free } = findings(e, exam)
-      if (parts.length) push([`   ${e.label}:`, ...[...parts, ...linesOf(free)].map(l => `      ${l}`)])
+      if (e.partsOnlyAbnormal) add(e.label, [...parts, ...linesOf(free)].join('. ') || 'normal', undefined, '   ')
+      else if (parts.length) push([`   ${e.label}:`, ...[...parts, ...linesOf(free)].map(l => `      ${l}`)])
       else add(e.label, free.trim() || 'normal', undefined, '   ')
     }
     const score = gcs(note.gcs)
@@ -82,18 +90,18 @@ export function renderNote(p: Patient, note: Note): Line[] {
   }
   const plan = () => push(linesOf(note.plan).map((l, i) => `${i ? '  ' : 'P:'} ${i + 1}. ${l}`))
   const nextReview = () => { if (note.nextReviewAt !== undefined) push([`Next review: ${clock(note.nextReviewAt)}`]) }
-  const ownTests = (labsLabel: string) => {
-    add('POCUS/FAST', note.pocus)
-    add('ECG interpretation', note.ecg)
-    block(labsLabel, [...panelLines(note), ...resultList(answeredIn(p, note))])
-    add('Pending', pendingIn(p, note).map(r => r.test).join(', '))
+  const ownTests = (labsLabel: string, indent = '') => {
+    add('POCUS/FAST', note.pocus, undefined, indent)
+    add('ECG interpretation', note.ecg, undefined, indent)
+    block(labsLabel, [...panelLines(note), ...resultList(answeredIn(p, note))], indent)
+    add('Pending', pendingIn(p, note).map(r => r.test).join(', '), undefined, indent)
   }
 
   push([`${note.type.toUpperCase()}  ${p.bedLabel.trim() ? `${p.bedLabel.trim()}  ` : ''}${date(note.createdAt)} ${clock(note.createdAt)}`])
 
   if (note.type === 'admission') {
-    const received = [note.receivedIn.trim() && `in ${note.receivedIn.trim()}`, note.receivedBy.trim() && `by ${note.receivedBy.trim()}`].filter(Boolean)
-    if (received.length) push([`Received ${received.join(' ')}`])
+    if (note.receivedIn.trim()) push([`Received in ${note.receivedIn.trim()}`])
+    if (note.receivedBy.trim()) push([`By ${note.receivedBy.trim()}`])
     if (who(p)) push([who(p)])
     allergies()
     add('K/C/O', p.knownCase)
@@ -108,17 +116,29 @@ export function renderNote(p: Patient, note: Note): Line[] {
     nextReview()
   }
 
+  // Follows the user's own reassessment template (25 Dec 2026).
   if (note.type === 'reassessment') {
+    add('Reason', note.reason)
+    if (p.notes[0]!.type !== 'admission') { // no admission here for the background line to sum up
+      if (who(p)) push([who(p)])
+      add('K/C/O', p.knownCase)
+    }
     add('Background', note.summary, from('summary'))
     allergies()
     add('S', note.history)
     push([`O: ${vitalsLine(note.vitals)}`.trim()])
+    const before = vitalsBefore(p, note)
+    const trend = before && trendText(p, before, note.vitals)
+    if (trend) push([`   Trend since ${before.takenAt === undefined ? 'last time' : when(before.takenAt, note.createdAt)}: ${trend}`])
     examination()
-    ownTests('New labs')
-    add('A', note.diagnosis, from('diagnosis'))
+    add('What has changed', note.examChange, undefined, '   ')
+    add('Fluid balance', note.fluid, undefined, '   ')
+    ownTests('New results', '   ')
+    add('A', [note.progress, note.diagnosis.trim()].filter(Boolean).join('. '), from('diagnosis'))
     add('Advice', note.advice)
     plan()
     nextReview()
+    add('Earlier if', note.earlierIf)
   }
 
   if (note.type === 'discharge') {

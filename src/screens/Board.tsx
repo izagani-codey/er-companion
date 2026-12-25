@@ -1,21 +1,23 @@
 import { Fragment, useEffect } from 'react'
-import { clock, renderNote, toText } from '../note/renderNote'
+import { renderNote, toText, who } from '../note/renderNote'
+import { scoreText } from '../note/score'
+import { clock } from '../note/vitals'
 import { howLong, keepLonger, reviewAt, sortForBoard, whenDue } from '../patients'
-import type { Patient, Status } from '../types'
+import type { NoteType, Patient, Status } from '../types'
 import { AddBox } from './fields'
 
 export const statuses: [Status, string][] = [['active', 'Active'], ['awaiting_results', 'Awaiting results'], ['referred', 'Referred'], ['ready_to_go', 'Ready to go']]
 const lastDiagnosis = (p: Patient) => p.notes.findLast(n => n.diagnosis.trim())?.diagnosis ?? p.notes[0]!.complaint.split('\n')[0]
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`
 
-interface BoardProps { patients: Patient[]; now: number; onOpen: (id: string) => void; onAdd: () => void; onChange: (id: string, f: (p: Patient) => Patient) => void; onDelete: (ids: string[]) => void }
+interface BoardProps { patients: Patient[]; now: number; onOpen: (id: string) => void; onAdd: (type: NoteType) => void; onChange: (id: string, f: (p: Patient) => Patient) => void; onDelete: (ids: string[]) => void }
 
 export function Board({ patients, now, onOpen, onAdd, onChange, onDelete }: BoardProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'n' || e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement).closest('input, select, textarea')) return
       e.preventDefault()
-      onAdd()
+      onAdd('admission')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -32,13 +34,17 @@ export function Board({ patients, now, onOpen, onAdd, onChange, onDelete }: Boar
     <main className="board">
       <div className="title">
         <h1>{list.length ? `${count(list.length, 'patient')}${late ? `, ${late} overdue` : ''}` : 'No patients yet'}</h1>
-        <button type="button" className="main" onClick={onAdd}>New patient <kbd>N</kbd></button>
+        <div>
+          <button type="button" onClick={() => onAdd('reassessment')}>New patient, reassessment only</button>
+          <button type="button" className="main" onClick={() => onAdd('admission')}>New patient <kbd>N</kbd></button>
+        </div>
       </div>
       {!list.length && <p>Press N to add one. You can have as many open as you like, each in its own tab.</p>}
       {list.map((p, i) => {
         const review = reviewAt(p)
         const due = review === undefined ? undefined : whenDue(review, now)
         const newest = p.notes[p.notes.length - 1]!
+        const score = p.notes.map(n => scoreText(p, n.vitals)).findLast(Boolean)
         const left = p.expiresAt - now
         return (
           <Fragment key={p.id}>
@@ -48,7 +54,8 @@ export function Board({ patients, now, onOpen, onAdd, onChange, onDelete }: Boar
                 <span className="due">{due ? <>{clock(review!)}<small>{due.text}</small></> : <small>No review set</small>}</span>
                 <strong>{p.bedLabel.trim() || 'New patient'}</strong>
                 <span><b>{lastDiagnosis(p) || 'No diagnosis yet'}</b>
-                  <small>{[`${p.age.trim()}${p.sex}`, p.allergies.trim() && `allergies ${p.allergies.trim()}`].filter(Boolean).join(', ')}{!p.allergies.trim() && <>{(p.age.trim() || p.sex) && ', '}<b className="todo">allergies not recorded</b></>}</small>
+                  <small>{[who(p), p.allergies.trim() && `allergies ${p.allergies.trim()}`].filter(Boolean).join(', ')}{!p.allergies.trim() && <>{who(p) && ', '}<b className="todo">allergies not recorded</b></>}</small>
+                  {score && <small className="block">{score}</small>}
                   {newest.type !== 'admission' && <small className="block">{newest.type === 'discharge' ? 'Discharge started' : 'Reassessed'} {clock(newest.createdAt)}</small>}</span>
               </button>
               <select aria-label="Status" value={p.status} onChange={e => onChange(p.id, old => ({ ...old, status: e.target.value as Status }))}>

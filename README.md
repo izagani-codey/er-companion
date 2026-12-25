@@ -8,6 +8,8 @@ The reassessment and discharge start from it, and the finished note builds itsel
 - **It saves as you type.** Each patient is deleted 48 hours after the last edit, unless you choose to keep it longer.
 - **Several patients at once,** each in its own tab, with a board that puts overdue reviews first.
 - **Copied text is marked** in blue until you check it. Examination findings are never copied into a new note.
+- **NEWS2 and MAP** are worked out from the vital signs, with the working shown. NEWS2 waits until every value is there, and is
+  refused for under-16s, pregnancy and intubated patients.
 - **Nothing is assumed.** An examination you did not do prints as "Not examined", and missing allergies print as "NOT RECORDED".
 
 > **Test version: use made-up patients only.** Some of the clinical wording is still sample text that nobody has checked. This is not a medical record or a diagnosis tool.

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { blankVitals } from '../templates/admission'
 import type { Measure, SugarUnit, TempUnit } from '../types'
-import { atTime, checkMeasure, checkVital, inOtherUnit, switchUnit, typeTemp, vitalsText } from './vitals'
+import { atTime, checkMeasure, checkVital, clock, inOtherUnit, switchUnit, typeTemp, vitalsText } from './vitals'
 
 const temp = (typed: string, unit: TempUnit = '°C'): Measure<TempUnit> => ({ typed, unit, was: '' })
 const sugar = (typed: string, unit: SugarUnit = 'mg/dL'): Measure<SugarUnit> => ({ typed, unit, was: '' })
@@ -54,7 +54,7 @@ test('a temperature typed in the other unit is recognised, because the two range
 
 test('prints a full set with units', () => {
   expect(vitalsText({ ...blankVitals, sbp: '100', dbp: '65', pulse: '118', rr: '22', spo2: '96', oxygen: 'oxygen', litres: '4', temp: temp('38.7'), grbs: sugar('110'), mind: 'drowsy but rousable' }))
-    .toBe('BP 100/65 mmHg, HR 118 bpm, RR 22/min, SpO2 96% on oxygen 4 L, T 38.7 °C, GRBS 110 mg/dL (6.1 mmol/L), drowsy but rousable')
+    .toBe('BP 100/65 mmHg (MAP 77), HR 118 bpm, RR 22/min, SpO2 96% on oxygen 4 L, T 38.7 °C, GRBS 110 mg/dL (6.1 mmol/L), drowsy but rousable')
 })
 
 test('blood sugar prints in both units, starting with the one typed', () => {
@@ -94,5 +94,27 @@ test('reads a morning time without its leading zero, and refuses what is not a t
   const now = new Date(2026, 11, 25, 9, 0).getTime()
   expect(atTime('8:05', now)).toBe(new Date(2026, 11, 25, 8, 5).getTime())
   expect(atTime('805', now)).toBe(new Date(2026, 11, 25, 8, 5).getTime())
-  for (const typed of ['24:00', '18:60', '18', 'noon', '7:30 pm']) expect(atTime(typed, now)).toBeUndefined()
+  for (const typed of ['24:00', '18:60', '18', 'noon', '13:00 pm', '0:30 am']) expect(atTime(typed, now)).toBeUndefined()
+})
+
+test('shows times on a 12-hour clock', () => {
+  const show = (h: number, m: number) => clock(new Date(2026, 11, 25, h, m).getTime())
+  expect([show(0, 5), show(6, 45), show(11, 59), show(12, 0), show(18, 45), show(23, 59)]).toEqual(['12:05 AM', '6:45 AM', '11:59 AM', '12:00 PM', '6:45 PM', '11:59 PM'])
+})
+
+test('AM and PM are taken as typed, on the nearest day', () => {
+  const now = new Date(2026, 11, 25, 22, 0).getTime()
+  for (const typed of ['6:45 PM', '6:45pm', '645p', '18:45']) expect(atTime(typed, now)).toBe(new Date(2026, 11, 25, 18, 45).getTime())
+  expect(atTime('12:10 am', now)).toBe(new Date(2026, 11, 26, 0, 10).getTime())
+  expect(atTime('12:10 pm', now)).toBe(new Date(2026, 11, 25, 12, 10).getTime())
+  expect(atTime('7 pm', now)).toBe(new Date(2026, 11, 25, 19, 0).getTime())
+})
+
+test('without AM or PM, vital signs mean the last such time and a review means the next', () => {
+  const now = new Date(2026, 11, 25, 22, 0).getTime()
+  expect(atTime('9:30', now, 'past')).toBe(new Date(2026, 11, 25, 21, 30).getTime())
+  expect(atTime('9:30', now, 'future')).toBe(new Date(2026, 11, 26, 9, 30).getTime())
+  expect(atTime('1:15', now, 'future')).toBe(new Date(2026, 11, 26, 1, 15).getTime())
+  expect(atTime('10:05', now, 'past')).toBe(new Date(2026, 11, 25, 22, 5).getTime())
+  expect(atTime('9:55', now, 'future')).toBe(new Date(2026, 11, 25, 21, 55).getTime())
 })

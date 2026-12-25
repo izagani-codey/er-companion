@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { edited, expired, keepLonger, removeNote, sameLabel, sortForBoard, upgrade, whenDue } from './patients'
+import { edited, expired, keepLonger, removeNote, sameLabel, sortForBoard, startNote, upgrade, whenDue } from './patients'
 import { blankPatient } from './templates/admission'
 
 const HOUR = 3_600_000
@@ -61,4 +61,21 @@ test('removing a note takes its results with it and leaves the earlier notes alo
   const after = removeNote({ ...base, notes: [...base.notes, second], results: [r, { ...r, id: '2', test: 'CRP', askedIn: 'second' }] }, 'second')
   expect(after.notes).toEqual(base.notes)
   expect(after.results).toEqual([{ ...r, value: '', valueIn: undefined }])
+})
+
+test('neurological boxes that were renamed or removed keep what was typed in them', () => {
+  const old = p()
+  const parts = { supinator: '2+', plantar: 'downgoing', babinski: 'negative', knee: '1+' }
+  const saved = { ...old, notes: [{ ...old.notes[0]!, exams: { neurological: { state: 'abnormal', normal: '', abnormal: 'Slurred', parts } } }] }
+  const exam = upgrade(saved).notes[0]!.exams.neurological!
+  expect(exam.parts).toEqual({ brachioradialis: '2+', knee: '1+' })
+  expect(exam.abnormal).toBe('Slurred\nPlantar response: downgoing\nBabinski: negative')
+  expect(upgrade(upgrade(saved))).toEqual(upgrade(saved))
+})
+
+test('starting a reassessment on an untouched new patient replaces the empty admission', () => {
+  const fresh = { ...p(), bedLabel: 'Bed 4', age: '61' }
+  expect(startNote(fresh, 'reassessment', now).notes.map(n => [n.type, n.summary])).toEqual([['reassessment', '']])
+  const written = { ...fresh, notes: [{ ...fresh.notes[0]!, complaint: 'Pain' }] }
+  expect(startNote(written, 'reassessment', now).notes.map(n => n.type)).toEqual(['admission', 'reassessment'])
 })

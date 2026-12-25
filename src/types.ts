@@ -21,6 +21,7 @@ export interface VitalSet {
   temp: Measure<TempUnit>
   grbs: Measure<SugarUnit>
   mind: string
+  level: '' | 'A' | 'C' | 'V' | 'P' | 'U' // consciousness for NEWS2, chosen and never guessed from `mind`
 }
 
 // A finding belongs to the note it was typed in, so an older note never changes by itself.
@@ -37,7 +38,12 @@ export interface Note {
   type: NoteType
   createdAt: number
   carried: CarriedField[] // came from an earlier note and nobody has checked it yet
-  summary: string // reassessment: one line about the admission
+  summary: string // reassessment: background in one line
+  reason: '' | 'routine' | 'asked to review' | 'deterioration' // reassessment, like the next four
+  examChange: string
+  fluid: string
+  progress: '' | 'Better' | 'Same' | 'Worse'
+  earlierIf: string
   receivedIn: string
   receivedBy: string
   complaint: string
@@ -63,11 +69,13 @@ export interface Patient {
   bedLabel: string // 12 characters at most, never a name
   age: string
   sex: '' | 'F' | 'M'
+  pregnant: boolean
+  scale2: boolean // NEWS2 oxygen scale for known CO2 retainers
   allergies: string // blank prints NOT RECORDED
   knownCase: string
   status: Status
   results: Result[]
   todos: Todo[]
-  notes: Note[] // oldest first, the admission is always number 0
+  notes: Note[] // oldest first; a patient first seen at a reassessment has no admission
   expiresAt: number
 }

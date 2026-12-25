@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { gcs } from '../calc/gcs'
-import { checkLab, clock, findGaps, findings, linesOf, pendingIn, renderNote, shownExams, testsFor, toText, vitalsBefore, when } from '../note/renderNote'
-import { atTime, checkMeasure, checkVital, inOtherUnit, otherUnit, switchUnit, typeTemp, type VitalKey } from '../note/vitals'
+import { checkLab, findGaps, findings, linesOf, pendingIn, renderNote, shownExams, testsFor, toText, vitalsBefore, when } from '../note/renderNote'
+import { bandText, scoreOf } from '../note/score'
+import { atTime, bpFits, checkMeasure, checkVital, clock, inOtherUnit, meanPressure, otherUnit, switchUnit, typeTemp, type VitalKey } from '../note/vitals'
 import { sameLabel } from '../patients'
-import { exams, panels, type ExamTemplate, type LabField } from '../templates/admission'
+import { exams, panels, type ExamBox, type ExamTemplate, type LabField } from '../templates/admission'
 import type { CarriedField, Exam, ExamState, Gcs, GcsScore, Measure, Note, NoteType, Patient, Result, Status, SugarUnit, TempUnit, Todo, VitalSet } from '../types'
 import { statuses, Todos } from './Board'
 import { AddBox, Choice, Field } from './fields'
@@ -15,13 +16,17 @@ const titles = {
 type SectionId = keyof typeof titles
 const layout: Record<NoteType, { order: SectionId[]; rename?: Partial<typeof titles>; start: SectionId }> = {
   admission: { order: ['patient', 'complaint', 'history', 'vitals', 'exam', 'tests', 'labs', 'problem', 'advice', 'plan', 'review'], start: 'patient' },
-  reassessment: { order: ['patient', 'history', 'vitals', 'exam', 'tests', 'labs', 'problem', 'advice', 'plan', 'review'], rename: { history: 'Since last seen', problem: 'Assessment', labs: 'New labs' }, start: 'history' },
+  reassessment: { order: ['patient', 'history', 'vitals', 'exam', 'tests', 'labs', 'problem', 'advice', 'plan', 'review'], rename: { history: 'S: subjective', problem: 'A: assessment', labs: 'New results' }, start: 'history' },
   discharge: { order: ['patient', 'complaint', 'history', 'vitals', 'exam', 'tests', 'labs', 'treatment', 'problem', 'ends', 'advice', 'followUp'], rename: { problem: 'Final diagnosis' }, start: 'complaint' },
 }
 const carriedNames: Record<CarriedField, [SectionId, string]> = {
   summary: ['patient', 'Background'], complaint: ['complaint', 'C/O'], history: ['history', 'History'], treatment: ['treatment', 'Treatment given'], diagnosis: ['problem', 'Diagnosis'],
 }
 
+const reasons = [['routine', 'Routine'], ['asked to review', 'Asked to review'], ['deterioration', 'Deterioration']] as const
+const progresses = [['Better', 'Better'], ['Same', 'Same'], ['Worse', 'Worse']] as const
+const levels = [['A', 'Alert'], ['C', 'New confusion'], ['V', 'Responds to voice'], ['P', 'Responds to pain'], ['U', 'Unresponsive']] as const
+const scoreNames = { rr: 'resp', spo2: 'SpO₂', onOxygen: 'oxygen', sbp: 'BP', pulse: 'pulse', level: 'level', temp: 'temp' }
 const examStates = [['not_examined', 'Not examined'], ['normal', 'Normal'], ['abnormal', 'Abnormal']] as const
 const vitalFields: [VitalKey, string][] = [['sbp', 'BP upper'], ['dbp', 'BP lower'], ['pulse', 'Pulse, bpm'], ['rr', 'Resp, /min'], ['spo2', 'SpO₂, %']]
 
@@ -55,6 +60,8 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
 
   const earlier = patient.notes.slice(0, patient.notes.indexOf(note))
   const was = vitalsBefore(patient, note)
+  const score = scoreOf(patient, vitals)
+  const scoreWas = was && scoreOf(patient, was)
   const labBefore = (id: string) => earlier.findLast(n => n.labs[id]?.trim())?.labs[id]
   const examBefore = (e: ExamTemplate) => {
     const n = earlier.findLast(x => (x.exams[e.id]?.state ?? 'not_examined') !== 'not_examined' || (e.id === 'neurological' && gcs(x.gcs)))
@@ -123,7 +130,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
     vitals: [vitals.takenAt === undefined ? '' : clock(vitals.takenAt)],
     exam: [`${examined} of ${shown.length}`],
     tests: done(note.pocus, note.ecg),
-    labs: pending ? [`${pending} pending`, 'todo'] : done(...Object.values(note.labs), ...tests.map(r => r.value)),
+    labs: pending ? [`${pending} pending`, 'todo'] : done(...Object.entries(note.labs).map(([id, v]) => (id === 'gas' ? '' : v)), ...tests.map(r => r.value)),
     treatment: field('treatment'),
     problem: field('diagnosis'),
     ends: looseEnds.length ? [`${looseEnds.length} open`, 'todo'] : ['Done', 'done'],
@@ -166,25 +173,29 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
             <Field label="Age" hint="24, or 8 months" value={patient.age} onChange={age => changePatient({ age })} />
             <div className="field">
               <label htmlFor="sex">Sex</label>
-              <select id="sex" value={patient.sex} onChange={e => changePatient({ sex: e.target.value as Patient['sex'] })}>
+              <select id="sex" value={patient.sex} onChange={e => changePatient({ sex: e.target.value as Patient['sex'], ...(e.target.value === 'M' && { pregnant: false }) })}>
                 <option value="">Not set</option><option value="F">F</option><option value="M">M</option>
               </select>
             </div>
           </div>
+          {patient.sex !== 'M' && <label className="tick"><input type="checkbox" checked={patient.pregnant} onChange={e => changePatient({ pregnant: e.target.checked })} /> Pregnant</label>}
           <p className="note">A bed or chair, never a name. The app cannot tell if you type a name.</p>
-          {type === 'reassessment' && <Field label="Background" rows={1} {...carry('summary')} />}
+          {type === 'reassessment' && <>
+            <Choice legend="Reason" name="reason" options={reasons} value={note.reason || undefined} onChange={reason => changeNote({ reason })} />
+            <Field label="Background in one line" rows={1} {...carry('summary')} />
+          </>}
           {type === 'admission' && <div className="pair">
             <Field label="Received in" value={note.receivedIn} onChange={receivedIn => changeNote({ receivedIn })} />
             <Field label="By" value={note.receivedBy} onChange={receivedBy => changeNote({ receivedBy })} />
           </div>}
           <Field label="Allergies" hint="What, and what happened" value={patient.allergies} onChange={allergies => changePatient({ allergies })}
-            after={<button type="button" onClick={() => changePatient({ allergies: 'NKDA' })}>NKDA</button>} />
+            after={<button type="button" onClick={() => changePatient({ allergies: 'NKMA' })}>NKMA</button>} />
           <Field label="K/C/O" rows={1} value={patient.knownCase} onChange={knownCase => changePatient({ knownCase })}
             after={<button type="button" onClick={() => changePatient({ knownCase: 'NKMI' })}>NKMI</button>} />
         </>)}
 
         {section('complaint', '', <Field label="C/O" rows={1} {...carry('complaint', 'Fine as it is')} />)}
-        {section('history', '', <Field label={type === 'reassessment' ? 'What has changed' : 'Each line starts with a dash in the note'} rows={type === 'reassessment' ? 2 : 3} {...carry('history', 'Fine as it is')} />)}
+        {section('history', '', <Field label={type === 'reassessment' ? 'How the patient feels, new symptoms, pain, intake, urine, nursing concerns' : 'Each line starts with a dash in the note'} rows={type === 'reassessment' ? 2 : 3} {...carry('history', 'Fine as it is')} />)}
 
         {section('vitals', was ? `Last set at ${when(was.takenAt ?? earlier[earlier.length - 1]!.createdAt, note.createdAt)} underneath${type === 'discharge' ? '. It prints unless you type a new set' : ''}` : '', <>
           <div className="vitals">
@@ -193,6 +204,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
                 <label htmlFor={key}>{name}</label>
                 <input id={key} inputMode="decimal" autoComplete="off" value={vitals[key]} aria-invalid={checkVital(key, vitals[key]) === 'impossible'}
                   onChange={e => changeVitals({ [key]: e.target.value })} />
+                {key === 'dbp' && bpFits(vitals) && <small className="block"><b>MAP {meanPressure(vitals)}</b></small>}
                 {was?.[key as 'sbp'] && <small>was {was[key as 'sbp']}</small>}
               </div>
             ))}
@@ -212,6 +224,25 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
             <div className="field mind"><Field label="Mind" value={vitals.mind} onChange={mind => changeVitals({ mind })} />{was?.mind && <small>was {was.mind}</small>}</div>
             <Time label="Taken at" value={vitals.takenAt} onChange={takenAt => changeNote({ vitals: { ...vitals, takenAt } })} />
           </div>
+          <div className="score">
+            <div className="field">
+              <label htmlFor="level">Level, for NEWS2</label>
+              <select id="level" value={vitals.level} onChange={e => changeVitals({ level: e.target.value as VitalSet['level'] })}>
+                <option value="">{vitals.mind.trim().toLowerCase() === 'alert' ? 'Alert' : 'Not set'}</option>
+                {levels.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+              </select>
+            </div>
+            <p role="status">
+              {'why' in score ? <><b>NEWS2</b> <span className="muted">{score.why}</span></> : <>
+                <b className={score.band === 'low' ? '' : 'error'}>NEWS2 {score.total}, {bandText[score.band]}</b>
+                <small className="block">{Object.entries(score.parts).map(([k, n]) => `${scoreNames[k as 'rr']} ${n}`).join(', ')}</small>
+              </>}
+              {scoreWas && !('why' in scoreWas) && <small className="block">was {scoreWas.total}</small>}
+            </p>
+            <label className="tick"><input type="checkbox" checked={patient.scale2} onChange={e => {
+              if (!e.target.checked || confirm('Use SpO₂ scale 2 for this patient?\n\nOnly for a known CO₂ retainer with a target of 88 to 92%. It scores low oxygen as normal.')) changePatient({ scale2: e.target.checked })
+            }} /> SpO₂ scale 2, for a known CO₂ retainer</label>
+          </div>
           <div role="alert">{gaps.filter(g => g.section === 'vitals' && g.message.includes('not possible')).map(g => <p className="error" key={g.message}>{g.message.replace(/\.$/, '')}{g.message.endsWith('?') ? '' : '.'} It is left out of the note.</p>)}</div>
         </>)}
 
@@ -220,6 +251,10 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
             <ExamRow key={e.id} template={e} exam={note.exams[e.id]} before={examBefore(e)} score={note.gcs} onScore={g => changeNote({ gcs: g })}
               onChange={exam => changeNote({ exams: { ...note.exams, [e.id]: exam } })} />
           ))}
+          {type === 'reassessment' && <>
+            <Field label="What has changed" rows={1} value={note.examChange} onChange={examChange => changeNote({ examChange })} />
+            <Field label="Fluid balance" rows={1} value={note.fluid} onChange={fluid => changeNote({ fluid })} />
+          </>}
           <div className="add-ons">
             <span>Add an examination:</span>
             {exams.filter(e => e.addOn).map(e => {
@@ -235,12 +270,19 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
         </>)}
 
         {section('labs', '', <>
-          {panels.map(panel => (
-            <fieldset className="panel" key={panel.label}>
-              <legend>{panel.label}</legend>
-              {panel.fields.map(f => <LabBox key={f.id} field={f} value={note.labs[f.id] ?? ''} was={labBefore(f.id)} onChange={v => changeNote({ labs: { ...note.labs, [f.id]: v } })} />)}
-            </fieldset>
-          ))}
+          {panels.map(panel => {
+            const vein = panel.venous !== undefined && note.labs.gas === panel.venous
+            const change = (id: string, v: string) => changeNote({ labs: { ...note.labs, [id]: v } })
+            return (
+              <div key={panel.id}>
+                <fieldset className="panel">
+                  <legend>{panel.venous ? <select aria-label="Arterial or venous gas" value={vein ? panel.venous : ''} onChange={e => change('gas', e.target.value)}><option value="">ABG</option><option>{panel.venous}</option></select> : panel.label}</legend>
+                  {panel.fields.map(f => <LabBox key={f.id} field={f} vein={vein} value={note.labs[f.id] ?? ''} was={labBefore(f.id)} onChange={v => change(f.id, v)} />)}
+                </fieldset>
+                <Field label={`${vein ? panel.venous : panel.label} interpretation`} rows={1} value={note.labs[`${panel.id}-text`] ?? ''} onChange={v => change(`${panel.id}-text`, v)} />
+              </div>
+            )
+          })}
           <h3>Other tests <small>Leave a result blank while it is pending</small></h3>
           {tests.map(r => {
             const later = r.valueIn !== undefined && r.valueIn !== note.id // answered in a note after this one
@@ -257,7 +299,10 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
         </>)}
 
         {section('treatment', '', <Field label="Everything advised in the earlier notes" rows={2} {...carry('treatment', 'Fine as it is')} />)}
-        {section('problem', '', <Field label={type === 'discharge' ? 'Confirm the final diagnosis' : 'Working diagnosis'} {...carry('diagnosis', type === 'discharge' ? 'Confirm' : 'Still right')} />)}
+        {section('problem', '', <>
+          {type === 'reassessment' && <Choice legend="Compared with before" name="progress" options={progresses} value={note.progress || undefined} onChange={progress => changeNote({ progress })} />}
+          <Field label={{ admission: 'Working diagnosis', reassessment: 'Current problems', discharge: 'Confirm the final diagnosis' }[type]} {...carry('diagnosis', type === 'discharge' ? 'Confirm' : 'Still right')} />
+        </>)}
         {section('ends', 'Each one needs a result, under Labs, or a follow-up', <>
           {waiting.map(r => (
             <div className="item" key={r.id}>
@@ -281,7 +326,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
         {section('plan', '', <Field label="Plan, one item on each line" rows={2} value={note.plan} onChange={plan => changeNote({ plan })} />)}
         {section('review', 'Status and to-dos stay on the board, not in the note', <>
           <div className="row">
-            <Time label="Review at" value={note.nextReviewAt} onChange={nextReviewAt => changeNote({ nextReviewAt })} />
+            <Time label="Review at" look="future" value={note.nextReviewAt} onChange={nextReviewAt => changeNote({ nextReviewAt })} />
             <div className="field">
               <label htmlFor="status">Status</label>
               <select id="status" value={patient.status} onChange={e => changePatient({ status: e.target.value as Status })}>
@@ -289,6 +334,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
               </select>
             </div>
           </div>
+          {type === 'reassessment' && <Field label="What should trigger an earlier review" rows={1} value={note.earlierIf} onChange={earlierIf => changeNote({ earlierIf })} />}
           <Todos patient={patient} onChange={onChange} />
         </>)}
       </main>
@@ -345,13 +391,14 @@ function MeasureBox<U extends TempUnit | SugarUnit>({ id, label, units, value, w
   )
 }
 
-function LabBox({ field, value, was, onChange }: { field: LabField; value: string; was?: string; onChange: (v: string) => void }) {
-  const { usual, unit } = field
+function LabBox({ field, vein, value, was, onChange }: { field: LabField; vein: boolean; value: string; was?: string; onChange: (v: string) => void }) {
+  const { unit } = field
+  const usual = vein ? undefined : field.usual // the ranges are for arterial blood
   const check = checkLab(field, value)
   const against = usual && check === 'ok' ? (+value < usual[0] ? 'low' : +value > usual[1] ? 'high' : '') : ''
   return (
     <div className="field">
-      <label htmlFor={field.id}>{field.shown ?? field.name}</label>
+      <label htmlFor={field.id}>{(vein && field.venous) || (field.shown ?? field.name)}</label>
       <input id={field.id} inputMode="decimal" autoComplete="off" value={value} aria-invalid={check === 'impossible'} onChange={e => onChange(e.target.value)} />
       {was && <small className="block">was {was}</small>}
       {usual && <small>{against ? <b className="todo">{against}, </b> : ''}{usual[0]} to {usual[1]} {unit}</small>}
@@ -359,22 +406,26 @@ function LabBox({ field, value, was, onChange }: { field: LabField; value: strin
   )
 }
 
-/** A 24-hour clock box. The browser's own time box shows AM and PM on many computers, which would not match the note. */
-function Time({ label, hideLabel, value, onChange }: { label: string; hideLabel?: boolean; value: number | undefined; onChange: (at: number | undefined) => void }) {
+/** Reads "6:45 pm", "645p" or "18:45". The button shows AM or PM and swaps it, because "6:45" alone has to be guessed. */
+function Time({ label, value, look, onChange }: { label: string; value: number | undefined; look?: 'future'; onChange: (at: number | undefined) => void }) {
   const [draft, setDraft] = useState<string>() // only while typing
-  const wrong = !!draft?.trim() && atTime(draft, Date.now()) === undefined
+  const id = useId()
+  const wrong = !!draft?.trim() && atTime(draft, Date.now(), look) === undefined
+  const [time, half] = value === undefined ? ['', ''] : clock(value).split(' ')
   return (
-    <label className={hideLabel ? 'field time bare' : 'field time'}>
-      <span>{label}</span>
-      <input inputMode="numeric" placeholder="18:45" maxLength={5} autoComplete="off" aria-invalid={wrong}
-        value={draft ?? (value === undefined ? '' : clock(value))}
-        onChange={e => {
-          setDraft(e.target.value)
-          const at = atTime(e.target.value, Date.now())
-          if (at !== undefined || !e.target.value.trim()) onChange(at)
-        }}
-        onBlur={() => setDraft(undefined)} />
-    </label>
+    <div className="field time">
+      <label htmlFor={id}>{label}</label>
+      <div className="with-after">
+        <input id={id} placeholder="6:45" maxLength={8} autoComplete="off" aria-invalid={wrong} value={draft ?? time}
+          onChange={e => {
+            setDraft(e.target.value)
+            const at = atTime(e.target.value, Date.now(), look)
+            if (at !== undefined || !e.target.value.trim()) onChange(at)
+          }}
+          onBlur={() => setDraft(undefined)} />
+        {half && <button type="button" aria-label={`${half}, change to ${half === 'AM' ? 'PM' : 'AM'}`} onClick={() => onChange(atTime(`${time} ${half === 'AM' ? 'PM' : 'AM'}`, Date.now()))}>{half}</button>}
+      </div>
+    </div>
   )
 }
 
@@ -396,17 +447,19 @@ function ExamRow({ template, exam = { state: 'not_examined', normal: '', abnorma
       <Choice legend={template.label} name={`exam-${template.id}`} options={examStates} value={state} onChange={choose} />
       {template.id === 'neurological' && <button type="button" aria-expanded={helper} onClick={() => setHelper(!helper)}>GCS helper</button>}
       {before && <p className="before">{before}</p>}
-      {state !== 'not_examined' && template.parts && (
+      {state !== 'not_examined' && template.parts && (state === 'abnormal' || !template.partsOnlyAbnormal) && (
         <div className="parts">
           {template.parts.map(part => (
             <fieldset key={part.label}>
-              <legend>{part.label}</legend>
+              {part.label && <legend>{part.label}</legend>}
+              <div>
               {part.boxes.map(b => (
                 <label key={b.id}>
-                  {b.name && <span>{b.name}</span>}
-                  <input aria-label={`${part.label} ${b.name}`.trim()} autoComplete="off" spellCheck value={exam.parts[b.id] ?? ''} onChange={e => onChange({ ...exam, parts: { ...exam.parts, [b.id]: e.target.value } })} />
+                  {b.name && <span>{b.name}{b.hint && <small>{b.hint}</small>}</span>}
+                  <PartBox box={b} label={`${part.label} ${b.name}`.trim()} value={exam.parts[b.id] ?? ''} onChange={v => onChange({ ...exam, parts: { ...exam.parts, [b.id]: v } })} />
                 </label>
               ))}
+              </div>
             </fieldset>
           ))}
         </div>
@@ -418,6 +471,18 @@ function ExamRow({ template, exam = { state: 'not_examined', normal: '', abnorma
       {state === 'abnormal' && template.prompts && <p className="note">Think of: {template.prompts}</p>}
       {helper && template.id === 'neurological' && <GcsHelper score={score} onChange={onScore} />}
     </div>
+  )
+}
+
+function PartBox({ box, label, value, onChange }: { box: ExamBox; label: string; value: string; onChange: (v: string) => void }) {
+  if (!box.options) return <input aria-label={label} autoComplete="off" spellCheck value={value} onChange={e => onChange(e.target.value)} />
+  const known = !value || box.options.some(([v]) => v === value)
+  return (
+    <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
+      <option value="">Not done</option>
+      {box.options.map(([v, shown]) => <option key={v} value={v}>{shown}</option>)}
+      {!known && <option value={value}>{value}</option>}
+    </select>
   )
 }
 

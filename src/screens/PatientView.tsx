@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { carryForward } from '../note/carryForward'
-import { clock } from '../note/renderNote'
-import { removeNote } from '../patients'
+import { clock } from '../note/vitals'
+import { removeNote, startNote } from '../patients'
 import type { NoteType, Patient } from '../types'
 import { finishTyping } from './App'
 import { Editor } from './Editor'
@@ -16,7 +15,7 @@ export function PatientView({ patient, all, onChange }: { patient: Patient; all:
   const open = (id: string | undefined) => { finishTyping(); setOpenId(id) }
   const start = (type: 'reassessment' | 'discharge') => {
     open(undefined)
-    onChange(p => ({ ...p, notes: [...p.notes, carryForward(p, type, Date.now())] }))
+    onChange(p => startNote(p, type, Date.now()))
   }
   const remove = () => {
     if (!confirm(`Remove this ${note.type}?\n\nEverything typed in it goes, including results. The other notes stay. There is no undo.`)) return
@@ -32,7 +31,7 @@ export function PatientView({ patient, all, onChange }: { patient: Patient; all:
           <button type="button" className="start" onClick={() => start('reassessment')}>+ Reassessment</button>
           <button type="button" className="start" onClick={() => start('discharge')}>+ Discharge</button>
         </>}
-        {note === newest && note.type !== 'admission' && <button type="button" className="danger" onClick={remove}>Remove</button>}
+        {note === newest && patient.notes.length > 1 && <button type="button" className="danger" onClick={remove}>Remove</button>}
       </nav>
     </Editor>
   )
