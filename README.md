@@ -12,6 +12,7 @@ The reassessment and discharge start from it, and the finished note builds itsel
   refused for under-16s, pregnancy and intubated patients.
 - **POCUS and ECG templates.** Eleven scans and procedures, and an ECG line by line. What you skip prints as "Not assessed".
 - **Quick reference.** Press Alt R and type a few letters of a sign or condition. No doctor has checked the cards yet.
+  You can add your own teaching pictures to it, each with a note. They stay on your computer. Never add a picture of a patient.
 - **Nothing is assumed.** An examination you did not do prints as "Not examined", and missing allergies print as "NOT RECORDED".
 
 > **Test version: use made-up patients only.** Some of the clinical wording is still sample text that nobody has checked. This is not a medical record or a diagnosis tool.

@@ -68,6 +68,9 @@ export interface Note {
   copied?: { text: string; at: number }
 }
 
+/** A teaching picture the user added to the reference. `image` is a data: address, the only kind the page may show. */
+export interface Picture { id: string; title: string; note: string; image: string }
+
 export interface Patient {
   id: string
   bedLabel: string // 12 characters at most, never a name

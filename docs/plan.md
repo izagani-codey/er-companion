@@ -97,3 +97,11 @@ In 0.4.1: two more reasons for a reassessment (tracing after labs, re-evaluation
   brain death. Facial droop with the forehead spared points to stroke. "Bell's sign" is not the name for facial weakness.
 - Reflex roots follow the examination form, not the posters.
 - When a doctor has checked the cards, put their role and the date in `checked` in `content/reference.ts`. That replaces the warning.
+
+## Added in 0.7.0: teaching pictures in the reference
+
+- `pictures.ts`, `content/pictureNotes.ts`, and the Pictures section in `screens/Reference.tsx`. The user picks files from the computer.
+- Pictures are never part of the app or this repository, because posters belong to the people who made them.
+- They are kept in a database of their own, `er-companion-pictures`, so the patients' database did not have to change. They are not
+  deleted after 48 hours. A picture over 6 megapixels is shrunk, which also drops hidden photo details such as the location.
+- Eight known titles get a starting note, which corrects the mistakes printed on those posters. Any other picture starts blank.

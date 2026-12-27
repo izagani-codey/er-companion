@@ -107,8 +107,12 @@ export const cards: Card[] = [
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').replace(/[ao]e/g, 'e').replace(/our(s?)\b/g, 'or$1')
 const index = cards.map(card => ({ card, title: plain(card.title), all: plain([card.title, card.topic, ...card.lines].join(' ')) }))
 
+const wordsOf = (query: string) => plain(query).split(/\s+/).filter(Boolean)
+/** Every word of the search is somewhere in the text. */
+export const matches = (query: string, text: string) => wordsOf(query).every(w => plain(text).includes(w))
+
 export function findCards(query: string): Card[] {
-  const words = plain(query).split(/\s+/).filter(Boolean)
+  const words = wordsOf(query)
   const found = index.filter(x => words.every(w => x.all.includes(w)))
   const rank = (title: string) => (!words.length ? 0 : title.startsWith(words.join(' ')) ? 0 : words.every(w => title.includes(w)) ? 1 : 2)
   return found.sort((a, b) => rank(a.title) - rank(b.title)).map(x => x.card)
