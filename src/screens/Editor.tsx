@@ -166,7 +166,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
             {title(id)} <span className={status[id][1]}>{status[id][0]}</span>
           </button>
         ))}
-        <p>Alt with Up or Down changes section. Alt with a number changes patient, and 0 is the board. Ctrl with Enter copies the note.</p>
+        <p>Alt with Up or Down changes section. Alt with a number changes patient, and 0 is the board. Alt with R opens the reference. Ctrl with Enter copies the note.</p>
       </nav>
 
       <main>

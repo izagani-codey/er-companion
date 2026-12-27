@@ -6,6 +6,7 @@ import { blankNote, blankPatient } from '../templates/admission'
 import type { NoteType, Patient } from '../types'
 import { Board } from './Board'
 import { PatientView } from './PatientView'
+import { Reference } from './Reference'
 
 const HIDE_AFTER = 5 * 60 * 1000
 
@@ -19,6 +20,7 @@ export function App() {
   const [saved, setSaved] = useState<number | 'failed'>()
   const [now, setNow] = useState(Date.now)
   const [hidden, setHidden] = useState(false)
+  const [looking, setLooking] = useState(false) // the reference is open
 
   const show = (list: Patient[]) => { latest.current = list; setPatients(list) }
   const failed = () => setSaved('failed')
@@ -70,8 +72,8 @@ export function App() {
     const awake = () => { clearTimeout(timer); timer = window.setTimeout(() => setHidden(true), HIDE_AFTER) }
     const events = ['keydown', 'pointerdown', 'pointermove', 'wheel']
     awake()
-    events.forEach(e => window.addEventListener(e, awake, { passive: true }))
-    return () => { clearTimeout(timer); events.forEach(e => window.removeEventListener(e, awake)) }
+    events.forEach(e => window.addEventListener(e, awake, { passive: true, capture: true }))
+    return () => { clearTimeout(timer); events.forEach(e => window.removeEventListener(e, awake, true)) }
   }, [])
 
   // Listens before everything else, so the key that shows the screen again does nothing more.
@@ -85,6 +87,7 @@ export function App() {
   const tabs = [...(patients ?? [])].sort((a, b) => a.notes[0]!.createdAt - b.notes[0]!.createdAt)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && e.code === 'KeyR') { e.preventDefault(); setLooking(true) }
       const digit = e.altKey && !e.ctrlKey && e.code.match(/^Digit(\d)$/)?.[1]
       if (!digit) return
       e.preventDefault()
@@ -115,12 +118,14 @@ export function App() {
           ))}
           <button type="button" className="new" onClick={() => add('admission')}>+ New patient</button>
         </nav>
+        <button type="button" className="look" title="Alt R" onClick={() => setLooking(true)}>Reference</button>
         <p role="status">{saved === 'failed' ? <strong>NOT SAVED. Copy your notes now.</strong> : saved ? `Saved ${clock(saved)}` : ''}</p>
         <span>Test version {__APP_VERSION__}. Made-up patients only.</span>
       </header>
       {patients && (open
         ? <PatientView key={open.id} patient={open} all={patients} onChange={f => change(open.id, f)} />
         : <Board patients={patients} now={now} onOpen={go} onAdd={add} onChange={change} onDelete={drop} />)}
+      {looking && <Reference onClose={() => setLooking(false)} />}
       {hidden && <button type="button" className="cover" onClick={() => setHidden(false)}>Hidden. Press any key to show</button>}
     </div>
   )

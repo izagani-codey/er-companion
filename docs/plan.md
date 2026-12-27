@@ -87,3 +87,13 @@ In 0.4.1: two more reasons for a reassessment (tracing after labs, re-evaluation
   normal under 450 ms for men and 460 ms for women. No RV:LV ratio is shown, because "normal under 1:1" is looser than usual.
 - Our additions, not yet confirmed: the abnormal choices the template did not list, CO2 for a breathing tube, side and strength
   for a nerve block, and the limits that catch typing slips.
+
+## Added in 0.6.0: quick reference
+
+- `content/reference.ts` (cards and search), `screens/Reference.tsx` (a window over the note, so nothing being written is lost).
+- The cards are in our own words. The posters belong to other people, so no picture or text of theirs is in the app.
+- Left out: the "All Neurological Signs" poster, whose small print was too blurry to read safely.
+- Corrected: decorticate posture is a brain lesion above the red nucleus, not in the cervical spine. A GCS of 3 does not prove
+  brain death. Facial droop with the forehead spared points to stroke. "Bell's sign" is not the name for facial weakness.
+- Reflex roots follow the examination form, not the posters.
+- When a doctor has checked the cards, put their role and the date in `checked` in `content/reference.ts`. That replaces the warning.
