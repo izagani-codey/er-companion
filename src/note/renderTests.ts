@@ -43,7 +43,7 @@ export const scanLines = (note: Note, time = ''): Line[] => added(note).flatMap(
   if (empty(scan, a)) return [{ text: `${name}: NOT FILLED IN`, missing: true as const }]
   const found = scan.parts.map(part => partText(part, a)).filter(Boolean).map(text => `${cap(text)}.`).join(' ')
   const skipped = scan.procedure ? [] : scan.parts.flatMap(part => notAssessed(part, a))
-  const how = [a.probe?.trim() && `${a.probe.trim()} probe`, a.images].filter(Boolean).join(', ')
+  const how = [a.operator?.trim() && `Operator ${a.operator.trim()}`, a.probe?.trim() && `${a.probe.trim()} probe`, a.images].filter(Boolean).join(', ')
   return [
     `${name}${a.for?.trim() ? ` (${a.for.trim()})` : ''}: ${found}`.trimEnd(),
     ...linesOf(a.more ?? '').map(l => `   ${l}`),

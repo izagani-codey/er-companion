@@ -11,6 +11,7 @@ interface FormProps { note: Note; onChange: (patch: Partial<Note>) => void }
 
 const about = (indications: string[], probe: string): ExamPart[] => [
   { label: 'For', boxes: [{ id: 'for', name: '', suggest: indications }] },
+  { label: 'Operator', boxes: [{ id: 'operator', name: '' }] },
   { label: 'Probe', boxes: [{ id: 'probe', name: '', suggest: [probe] }, { id: 'images', name: 'Images archived', options: [['images archived', 'Images archived']] }] },
 ]
 

@@ -11,11 +11,12 @@ The reassessment and discharge start from it, and the finished note builds itsel
 - **NEWS2 and MAP** are worked out from the vital signs, with the working shown. NEWS2 waits until every value is there, and is
   refused for under-16s, pregnancy and intubated patients.
 - **POCUS and ECG templates.** Eleven scans and procedures, and an ECG line by line. What you skip prints as "Not assessed".
-- **Quick reference.** Press Alt R and type a few letters of a sign or condition. No doctor has checked the cards yet.
+- **Quick reference.** Press Alt R and type a few letters of a sign or condition. One ER doctor has checked the cards.
   You can add your own teaching pictures to it, each with a note. They stay on your computer. Never add a picture of a patient.
 - **Nothing is assumed.** An examination you did not do prints as "Not examined", and missing allergies print as "NOT RECORDED".
 
-> **Test version: use made-up patients only.** Some of the clinical wording is still sample text that nobody has checked. This is not a medical record or a diagnosis tool.
+> **This is not a medical record or a diagnosis tool.** Ask your hospital before you keep patient notes on your own computer. The normal
+> sentences and cut-offs follow one ER doctor's own templates, so check that they match yours.
 
 ## Install
 

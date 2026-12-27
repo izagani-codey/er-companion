@@ -22,9 +22,10 @@ const contractility: [Option, ...Option[]] = [['normal LV contractility', 'Norma
 const ivc: ExamPart = { label: 'IVC', lead: 'IVC', boxes: [size('ivc', 'cm', 'cm', [0.2, 5], { optional: true }), ask('collapse', 'collapse', ['>50% collapse', 'More than 50%'], ['<50% collapse', 'Less than 50%'])] }
 
 // The user's own templates (27 Dec 2026), in the wording of their short versions. Nothing in them is filled in beforehand.
-// Added by us, because the template gave only the normal answer: heart effusion with RV collapse, raised kidney echogenicity,
+// The user chose the cut-offs: an aorta of exactly 3.0 cm is normal, a gallbladder wall of exactly 3 mm is thickened.
+// Added by us and kept by the user, because the template gave only the normal answer: heart effusion with RV collapse, raised kidney echogenicity,
 // tube not in the trachea, gallbladder not seen. Also added: CO2 for a breathing tube, side and strength for a nerve block.
-// `limits` are ours and only catch typing slips.
+// `limits` only catch typing slips. The user confirmed them.
 export const scans: ScanTemplate[] = [
   {
     strict: true, id: 'efast', name: 'eFAST', for: ['blunt trauma', 'penetrating trauma'], probe: 'curvilinear and linear', impressions: ['Negative eFAST', 'Positive eFAST for '],
@@ -48,7 +49,7 @@ export const scans: ScanTemplate[] = [
       ivc,
       alone('Free fluid', find('fluid', '', ['no peritoneal free fluid', 'None'], ['peritoneal free fluid', 'Present'])),
       sliding, pleura,
-      alone('Aorta', find('aorta', '', ['aorta under 3.0 cm, no aneurysm', 'Under 3.0 cm'], ['aorta 3.0 cm or more', '3.0 cm or more'])),
+      alone('Aorta', find('aorta', '', ['aorta 3.0 cm or less, no aneurysm', '3.0 cm or less'], ['aorta over 3.0 cm', 'Over 3.0 cm'])),
       both('Leg veins', 'veins', ['femoral and popliteal veins fully compressible', 'Compressible'], ['femoral or popliteal vein not compressible, thrombus seen', 'Not compressible, thrombus']),
     ],
   },
@@ -81,7 +82,7 @@ export const scans: ScanTemplate[] = [
         find('gallbladder', '', ['gallbladder normal caliber', 'Normal caliber'], ['gallbladder distended', 'Distended'], ['gallbladder not seen', 'Not seen']),
         find('stones', 'stones', ['no gallstones', 'None'], ['gallstones', 'Present']),
       ] },
-      { label: 'Gallbladder wall', lead: 'Gallbladder wall', boxes: [size('wall', 'mm', 'mm', [0.5, 30], { optional: true }), find('wall-is', '', ['not thickened', 'Normal (up to 3 mm)'], ['thickened', 'Thickened (over 3 mm)'])] },
+      { label: 'Gallbladder wall', lead: 'Gallbladder wall', boxes: [size('wall', 'mm', 'mm', [0.5, 30], { optional: true }), find('wall-is', '', ['not thickened', 'Normal (under 3 mm)'], ['thickened', 'Thickened (from 3 mm)'])] },
       alone('Fluid around it', find('fluid', '', ['no pericholecystic fluid', 'None'], ['pericholecystic fluid', 'Present'])),
       alone('Sonographic Murphy’s', find('murphy', '', ['negative sonographic Murphy’s sign', 'Negative'], ['positive sonographic Murphy’s sign', 'Positive'])),
       { label: 'CBD', lead: 'CBD', boxes: [size('cbd', 'mm', 'mm', [0.5, 40], { optional: true }), find('cbd-is', '', ['normal caliber', 'Normal'], ['dilated', 'Dilated'])] },
@@ -97,7 +98,7 @@ export const scans: ScanTemplate[] = [
     ],
   },
   {
-    id: 'aorta', name: 'abdominal aorta', for: ['abdominal pain', 'back pain', 'syncope', 'pulsatile abdominal mass'], probe: 'curvilinear', impressions: ['No abdominal aortic aneurysm (under 3.0 cm)', 'AAA measuring '],
+    id: 'aorta', name: 'abdominal aorta', for: ['abdominal pain', 'back pain', 'syncope', 'pulsatile abdominal mass'], probe: 'curvilinear', impressions: ['No abdominal aortic aneurysm (3.0 cm or less)', 'AAA measuring '],
     parts: [
       { label: 'Aorta', lead: 'Aorta (outer to outer)', boxes: ['proximal', 'mid', 'distal'].map(name => size(name, name, 'cm', [0.5, 15], { says: name, hint: 'cm' })) },
       alone('Iliac arteries', find('iliacs', '', ['normal iliac caliber', 'Normal (under 1.5 cm)'], ['dilated iliac artery', 'Dilated (1.5 cm or more)'])),
@@ -145,7 +146,7 @@ export const scans: ScanTemplate[] = [
 
 /** A size that a normal answer or impression would contradict, from this value up. */
 export const scanClashes: [scan: string, sizes: string[], from: number, box: string, value: string][] = [
-  ['aorta', ['proximal', 'mid', 'distal'], 3, 'impression', 'No abdominal aortic aneurysm (under 3.0 cm)'],
-  ['biliary', ['wall'], 3.01, 'wall-is', 'not thickened'],
+  ['aorta', ['proximal', 'mid', 'distal'], 3.01, 'impression', 'No abdominal aortic aneurysm'],
+  ['biliary', ['wall'], 3, 'wall-is', 'not thickened'],
   ['bowel', ['loop'], 2.5, 'loop-is', 'not dilated'],
 ]

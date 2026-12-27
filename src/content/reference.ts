@@ -1,7 +1,7 @@
 export interface Card { topic: string; title: string; lines: string[] }
 
 // Written in our own words on 27 Dec 2026 from teaching posters the user supplied, and compared with public sources that day.
-// NOT YET CHECKED BY A DOCTOR. The screen says so until somebody has: see `checked` below.
+// An ER doctor marked every topic correct on 27 Dec 2026. The ready-made picture notes were not part of that.
 //
 // Abdominal signs: ncbi.nlm.nih.gov/books/NBK493193 (appendicitis), statpearls.com/point-of-care/38209 and /28478 (Grey Turner, Cullen),
 //   umem.org/educational_pearls/2292 (Fox), amboss.com/us/knowledge/splenic-injuries, radiopaedia.org/articles/91253 (Boas) and /troisier-sign,
@@ -12,8 +12,7 @@ export interface Card { topic: string; title: string; lines: string[] }
 // Nervous system: statpearls.com 20280 (posturing), NBK539911 (Kernig), NBK563187 (Romberg), NBK545156 (Hoffmann), NBK482290 (Bell palsy),
 //   NBK556080 (cerebellar), NBK539814 (lower motor neuron), NBK380 (consciousness), stanfordmedicine25 gait, amboss cranial nerve palsies
 // Hand nerves: umem.org/educational_pearls/3606, pubmed 29576124
-export const written = '27 Dec 2026'
-export const checked: string | undefined = undefined // who checked it and when, once that has happened
+export const checked = 'Cards checked by an ER doctor on 27 December 2026. The ready-made picture notes have not been checked yet, so do not rely on them for a patient.'
 
 const topic = (name: string, list: [title: string, ...lines: string[]][]): Card[] => list.map(([title, ...lines]) => ({ topic: name, title, lines }))
 

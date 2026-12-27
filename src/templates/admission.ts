@@ -26,7 +26,7 @@ const plantar = [['flexor', 'Flexor (normal in adults, negative Babinski)'], ['e
 const drift = [['normal', 'Normal'], ['positive', 'Positive'], ['positive, upwards', 'Positive, upwards'], ['positive, lateral', 'Positive, lateral'], ['positive, writhing', 'Positive, writhing'], ['bilateral drift', 'Bilateral drift']] as const
 
 // PICCLE, CVS, respiratory and neurological follow the user's own template (25 Dec 2026).
-// The rest is SAMPLE WORDING until the user replaces it.
+// The other normal sentences are ours, and the user confirmed them (27 Dec 2026).
 export const exams: ExamTemplate[] = [
   {
     id: 'piccle', label: 'PICCLE', inList: 'PICCLE', normal: 'No Pallor, Icterus, Cyanosis, Clubbing, Lymphadenopathy or Edema', partsOnlyAbnormal: true,

@@ -11,7 +11,7 @@ import { restNormal, toggleSentence } from './renderTests'
 const at = (h: number, m: number) => new Date(2026, 11, 27, h, m).getTime()
 const patient = (n: Partial<Note> = {}): Patient => {
   const blank = blankPatient(at(18, 40))
-  return { ...blank, bedLabel: 'Bed 4', allergies: 'NKMA', notes: [{ ...blank.notes[0]!, id: 'adm', ...n }] }
+  return { ...blank, bedLabel: 'Bed 4', allergies: 'NKDA', notes: [{ ...blank.notes[0]!, id: 'adm', ...n }] }
 }
 const text = (p: Patient, n = p.notes[p.notes.length - 1]!) => toText(renderNote(p, n))
 const gaps = (p: Patient) => findGaps(p, p.notes[p.notes.length - 1]!).map(g => g.message)
@@ -52,6 +52,17 @@ POCUS abdominal aorta (back pain): Aorta (outer to outer) proximal 2.1 cm, mid 1
    Limited view
    Curvilinear probe, images archived`)
   expect(text(p)).not.toContain('Impression')
+})
+
+test('the operator prints when given, and a name alone does not make a scan look done', () => {
+  const p = patient({ scans: { lung: { operator: 'Dr Example', probe: 'linear', 'pattern-right': 'diffuse B-lines' } } })
+  expect(text(p)).toContain('\n   Operator Dr Example, linear probe')
+  expect(text(patient({ scans: { lung: { operator: 'Dr Example' } } }))).toContain('POCUS lung: NOT FILLED IN')
+})
+
+test('the words for an aorta of exactly 3.0 cm agree in both scans', () => {
+  expect(scan('aorta').impressions[0]).toBe('No abdominal aortic aneurysm (3.0 cm or less)')
+  expect(scan('rush').parts.flatMap(p => p.boxes).find(b => b.id === 'aorta')!.options!.map(o => o[0])).toEqual(['aorta 3.0 cm or less, no aneurysm', 'aorta over 3.0 cm'])
 })
 
 test('an impossible size is left out, asked about and not called assessed', () => {
@@ -164,12 +175,14 @@ test('a normal impression that does not fit the findings is pointed out', () => 
   const negative = { ruq: 'free fluid', luq: 'no free fluid', impression: 'Negative eFAST' }
   expect(gaps(patient({ scans: { efast: negative } }))).toEqual(['eFAST: "Negative eFAST" does not fit "free fluid"'])
   expect(gaps(patient({ scans: { efast: { ...negative, ruq: 'no free fluid' } } }))).toEqual([])
-  const aneurysm = (mid: string) => gaps(patient({ scans: { aorta: { mid, impression: 'No abdominal aortic aneurysm (under 3.0 cm)' } } }))
-  expect(aneurysm('2.9')).toEqual([])
-  expect(aneurysm('3.0')).toEqual(['Abdominal aorta: "No abdominal aortic aneurysm (under 3.0 cm)" does not fit 3.0 cm'])
+  // The user's own cut-offs (27 Dec 2026): an aorta of exactly 3.0 cm is normal, a gallbladder wall of exactly 3 mm is thickened.
+  const aneurysm = (mid: string, impression = scan('aorta').impressions[0]!) => gaps(patient({ scans: { aorta: { mid, impression } } }))
+  expect(aneurysm('3.0')).toEqual([])
+  expect(aneurysm('3.1')).toEqual(['Abdominal aorta: "No abdominal aortic aneurysm" does not fit 3.1 cm'])
+  expect(aneurysm('3.1', 'No abdominal aortic aneurysm (under 3.0 cm)')).toHaveLength(1) // as saved by 0.7.0
   const wall = (mm: string) => gaps(patient({ scans: { biliary: { wall: mm, 'wall-is': 'not thickened' } } }))
-  expect(wall('3')).toEqual([])
-  expect(wall('4')).toEqual(['RUQ biliary: "not thickened" does not fit 4 mm'])
+  expect(wall('2.9')).toEqual([])
+  expect(wall('3')).toEqual(['RUQ biliary: "not thickened" does not fit 3 mm'])
   const loop = (cm: string) => gaps(patient({ scans: { bowel: { loop: cm, 'loop-is': 'not dilated' } } }))
   expect(loop('2.4')).toEqual([])
   expect(loop('2.5')).toEqual(['Bowel: "not dilated" does not fit 2.5 cm'])

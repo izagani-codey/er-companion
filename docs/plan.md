@@ -105,3 +105,17 @@ In 0.4.1: two more reasons for a reassessment (tracing after labs, re-evaluation
 - They are kept in a database of their own, `er-companion-pictures`, so the patients' database did not have to change. They are not
   deleted after 48 hours. A picture over 6 megapixels is shrunk, which also drops hidden photo details such as the location.
 - Eight known titles get a starting note, which corrects the mistakes printed on those posters. Any other picture starts blank.
+
+## Changed in 0.8.0, from the user's written answers (27 Dec 2026)
+
+These replace what earlier sections call "to be confirmed".
+
+- An aorta of exactly 3.0 cm is normal and over 3.0 cm is an aneurysm. This is the user's choice; the usual definition starts at 3.0 cm.
+- A gallbladder wall of exactly 3 mm is thickened.
+- Confirmed as they were: QTc limits, no RV:LV number, the limits that catch typing slips, every box we added to the scans, and
+  the normal sentences for abdomen, skin, trauma, obstetric, male genital and paediatric.
+- Every scan has an Operator box. It prints only when filled in, and a name alone does not make a scan look done.
+- The allergy button writes NKDA instead of NKMA. Patients already saved keep what was typed.
+- The reference cards were marked correct by an ER doctor. The ready-made picture notes came later and still carry the warning.
+- "Made-up patients only" is gone from the app and the README.
+- Still to come: the user's own discharge template.

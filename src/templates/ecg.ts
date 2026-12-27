@@ -1,6 +1,6 @@
 import type { ExamBox, ExamPart, ExamTemplate } from './admission'
 
-// The user's own ECG template (27 Dec 2026), shortened. `limits` are ours and only catch typing slips.
+// The user's own ECG template (27 Dec 2026), shortened. `limits` only catch typing slips. The user confirmed them, and the QTc limits.
 const number = (id: string, says: string, unit: string, limits: [number, number], hint: string): ExamBox => ({ id, name: says, says, unit, limits, hint })
 
 export const ecgFor = ['chest pain', 'syncope', 'palpitations', 'dyspnea', 'overdose']

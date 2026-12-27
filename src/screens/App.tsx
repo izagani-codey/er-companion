@@ -120,7 +120,7 @@ export function App() {
         </nav>
         <button type="button" className="look" title="Alt R" onClick={() => setLooking(true)}>Reference</button>
         <p role="status">{saved === 'failed' ? <strong>NOT SAVED. Copy your notes now.</strong> : saved ? `Saved ${clock(saved)}` : ''}</p>
-        <span>Test version {__APP_VERSION__}. Made-up patients only.</span>
+        <span>Version {__APP_VERSION__}</span>
       </header>
       {patients && (open
         ? <PatientView key={open.id} patient={open} all={patients} onChange={f => change(open.id, f)} />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { cards, checked, findCards, written, type Card } from '../content/reference'
+import { cards, checked, findCards, type Card } from '../content/reference'
 import { findPictures, toPicture } from '../pictures'
 import { pictures as store } from '../store'
 import type { Picture } from '../types'
@@ -77,7 +77,7 @@ export function Reference({ onClose }: { onClose: () => void }) {
         <input ref={files} type="file" hidden multiple accept="image/*" onChange={e => { add([...e.target.files ?? []]); e.target.value = '' }} />
         <button type="button" onClick={() => box.current?.close()}>Close <kbd>Esc</kbd></button>
       </div>
-      <p className="unchecked">{checked ?? `Written ${written} from teaching posters and public sources. No doctor has checked the cards or the ready-made picture notes yet, so do not rely on them for a patient.`}</p>
+      <p className="unchecked">{checked}</p>
       {problem && <p className="problem" role="alert">{problem} <button type="button" onClick={() => setProblem('')}>OK</button></p>}
       {open ? <PictureView key={open.id} picture={open} onChange={change} onBack={back} onRemove={() => remove(open)} /> : (
         <div className="results" tabIndex={-1}>

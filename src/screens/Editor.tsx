@@ -195,7 +195,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
             <Field label="By" value={note.receivedBy} onChange={receivedBy => changeNote({ receivedBy })} />
           </div>}
           <Field label="Allergies" hint="What, and what happened" value={patient.allergies} onChange={allergies => changePatient({ allergies })}
-            after={<button type="button" onClick={() => changePatient({ allergies: 'NKMA' })}>NKMA</button>} />
+            after={<button type="button" onClick={() => changePatient({ allergies: 'NKDA' })}>NKDA</button>} />
           <Field label="K/C/O" rows={1} value={patient.knownCase} onChange={knownCase => changePatient({ knownCase })}
             after={<button type="button" onClick={() => changePatient({ knownCase: 'NKMI' })}>NKMI</button>} />
         </>)}
