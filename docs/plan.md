@@ -74,3 +74,16 @@ Steps 2 to 6 follow the approved design plan.
   first note of a patient who has no admission here.
 
 In 0.4.1: two more reasons for a reassessment (tracing after labs, re-evaluation), a New complaints line, and PICCLE in capitals.
+
+## Added in 0.5.0: POCUS and ECG, from the user's templates (27 Dec 2026)
+
+- `templates/scans.ts` (11 scans and procedures), `templates/ecg.ts`, `note/renderTests.ts`, `screens/Tests.tsx`. The examination row
+  moved to `screens/ExamRow.tsx`, because the ECG uses it too.
+- Nothing is filled in beforehand, not the probe, images archived, complications or "reviewed by me". Whatever was left blank
+  prints as "Not assessed" or "Not checked". "The rest is normal" fills only blank findings.
+- The note follows the short version of each template. Operator and supervisor are left out, as in that version.
+- Warnings when a normal impression or sentence does not fit a finding or a typed number. They never change the note.
+- Cut-offs, to be confirmed by the user: aorta 3.0 cm counts as an aneurysm, gallbladder wall 3 mm counts as normal, QTc is
+  normal under 450 ms for men and 460 ms for women. No RV:LV ratio is shown, because "normal under 1:1" is looser than usual.
+- Our additions, not yet confirmed: the abnormal choices the template did not list, CO2 for a breathing tube, side and strength
+  for a nerve block, and the limits that catch typing slips.

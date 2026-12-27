@@ -1,7 +1,21 @@
 import type { Note, NoteType, Patient, VitalSet } from '../types'
 
-export interface ExamBox { id: string; name: string; hint?: string; options?: readonly (readonly [value: string, shown: string])[] }
-export interface ExamPart { label: string; boxes: ExamBox[]; sides?: true } // sides: two equal answers print as "on both sides"
+type Range = readonly [low: number, high: number]
+export interface ExamBox {
+  id: string; name: string; hint?: string
+  options?: readonly (readonly [value: string, shown: string])[] // one option = a tick box
+  suggest?: string[] // offered while typing, but anything can be typed
+  // The rest is used by the POCUS scans and the ECG.
+  normal?: string; unit?: string; limits?: Range
+  says?: string // printed in front of what was typed
+  optional?: true // may stay blank without being listed as not assessed
+}
+export interface ExamPart {
+  label: string; boxes: ExamBox[]
+  sides?: true // two equal answers print as "on both sides"
+  lead?: string; join?: string
+  place?: 'in' | 'on the' // the box names are places: "free fluid in RUQ", "lung sliding absent on the left"
+}
 export interface ExamTemplate { id: string; label: string; inList: string; normal: string; prompts?: string; parts?: ExamPart[]; normalParts?: Record<string, string>; partsOnlyAbnormal?: true; addOn?: true }
 
 const one = (label: string, id: string): ExamPart => ({ label, boxes: [{ id, name: '' }] })
@@ -40,7 +54,6 @@ export const exams: ExamTemplate[] = [
   { id: 'paediatric', label: 'Paediatric', inList: 'paediatric', normal: 'Active and well hydrated. Ears and throat normal.', prompts: 'activity, hydration, fontanelle, ears, throat, weight', addOn: true },
 ]
 
-type Range = readonly [low: number, high: number]
 export interface LabField { id: string; name: string; shown?: string; venous?: string; unit?: string; usual?: Range; limits?: Range }
 
 // `usual` ranges are the user's. `limits` catch typing slips. SaO2 and base excess limits are our addition.
@@ -75,7 +88,7 @@ export const HOURS_48 = 48 * 60 * 60 * 1000
 
 export const blankNote = (type: NoteType, createdAt: number): Note => ({
   id: crypto.randomUUID(), type, createdAt, carried: [], summary: '', reason: '', examChange: '', fluid: '', progress: '', earlierIf: '', receivedIn: '', receivedBy: '', complaint: '', history: '', vitals: blankVitals,
-  pocus: '', ecg: '', labs: {}, treatment: '', diagnosis: '', advice: '', plan: '', exams: {}, addOns: [], gcs: {}, followUp: '',
+  scans: {}, pocus: '', ecgBoxes: {}, ecgRows: {}, ecg: '', labs: {}, treatment: '', diagnosis: '', advice: '', plan: '', exams: {}, addOns: [], gcs: {}, followUp: '',
 })
 
 export const blankPatient = (now: number): Patient => ({

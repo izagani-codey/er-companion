@@ -2,18 +2,11 @@ import { gcs } from '../calc/gcs'
 import { exams, panels, type ExamTemplate, type LabField } from '../templates/admission'
 import type { CarriedField, Exam, Note, Patient, Result, VitalSet } from '../types'
 import { scoreText, trendText } from './score'
+import { ecgLines, scanLines, testGaps } from './renderTests'
+import { date, linesOf, when, type Line } from './text'
 import { bpFits, checkMeasure, checkNumber, checkVital, clock, otherUnit, vitalsText, type VitalKey } from './vitals'
 
-export interface Line { text: string; missing?: true; carried?: true }
 export interface Gap { section: string; message: string; looseEnd?: true }
-
-const two = (n: number) => String(n).padStart(2, '0')
-const day = (at: number) => { const d = new Date(at); return `${two(d.getDate())}/${two(d.getMonth() + 1)}` }
-const date = (at: number) => `${day(at)}/${new Date(at).getFullYear()}`
-/** The time, with the day in front when it is not the same day as `reference`. */
-export const when = (at: number, reference: number) => (date(at) === date(reference) ? clock(at) : `${day(at)} ${clock(at)}`)
-
-export const linesOf = (typed: string) => typed.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
 
 export const shownExams = (note: Note) => exams.filter(e => !e.addOn || note.addOns.includes(e.id))
 
@@ -91,8 +84,10 @@ export function renderNote(p: Patient, note: Note): Line[] {
   const plan = () => push(linesOf(note.plan).map((l, i) => `${i ? '  ' : 'P:'} ${i + 1}. ${l}`))
   const nextReview = () => { if (note.nextReviewAt !== undefined) push([`Next review: ${clock(note.nextReviewAt)}`]) }
   const ownTests = (labsLabel: string, indent = '') => {
+    const inset = (lines: Line[]) => out.push(...lines.map(l => ({ ...l, text: indent + l.text })))
+    inset(scanLines(note))
     add('POCUS/FAST', note.pocus, undefined, indent)
-    add('ECG interpretation', note.ecg, undefined, indent)
+    inset(ecgLines(note))
     block(labsLabel, [...panelLines(note), ...resultList(answeredIn(p, note))], indent)
     add('Pending', pendingIn(p, note).map(r => r.test).join(', '), undefined, indent)
   }
@@ -149,8 +144,8 @@ export function renderNote(p: Patient, note: Note): Line[] {
     complaintAndHistory()
     const time = (n: Note) => ` ${when(n.createdAt, note.createdAt)}`
     const notes = p.notes.slice(0, place(p, note.id) + 1)
-    for (const n of notes) add(`POCUS/FAST${time(n)}`, n.pocus)
-    for (const n of notes) add(`ECG interpretation${time(n)}`, n.ecg)
+    for (const n of notes) { out.push(...scanLines(n, time(n))); add(`POCUS/FAST${time(n)}`, n.pocus) }
+    for (const n of notes) out.push(...ecgLines(n, time(n)))
     block('Labs', [...notes.flatMap(n => panelLines(n, time(n))), ...resultList(notes.flatMap(n => answeredIn(p, n)))])
     add('Treatment given', note.treatment, from('treatment'))
     const before = vitalsBefore(p, note)
@@ -195,6 +190,7 @@ export function findGaps(p: Patient, note: Note): Gap[] {
   }
   for (const e of shownExams(note)) add('exam', undescribed(e, note.exams[e.id]) && `${e.label} is abnormal but not described`)
   add('exam', Object.values(note.gcs).some(x => x !== undefined) && !gcs(note.gcs) && 'GCS is incomplete')
+  for (const message of testGaps(note)) add('tests', message)
   for (const f of panels.flatMap(x => x.fields)) add('labs', checkLab(f, note.labs[f.id] ?? '') === 'impossible' && `${f.name} ${note.labs[f.id]!.trim()} is not possible`)
 
   if (note.type === 'discharge') {

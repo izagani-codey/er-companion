@@ -1,13 +1,17 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { gcs } from '../calc/gcs'
-import { checkLab, findGaps, findings, linesOf, pendingIn, renderNote, shownExams, testsFor, toText, vitalsBefore, when } from '../note/renderNote'
+import { checkLab, findGaps, findings, pendingIn, renderNote, shownExams, testsFor, toText, vitalsBefore } from '../note/renderNote'
 import { bandText, scoreOf } from '../note/score'
+import { ecgLines, scanLines } from '../note/renderTests'
+import { linesOf, when } from '../note/text'
 import { atTime, bpFits, checkMeasure, checkVital, clock, inOtherUnit, meanPressure, otherUnit, switchUnit, typeTemp, type VitalKey } from '../note/vitals'
 import { sameLabel } from '../patients'
-import { exams, panels, type ExamBox, type ExamTemplate, type LabField } from '../templates/admission'
-import type { CarriedField, Exam, ExamState, Gcs, GcsScore, Measure, Note, NoteType, Patient, Result, Status, SugarUnit, TempUnit, Todo, VitalSet } from '../types'
+import { exams, panels, type ExamTemplate, type LabField } from '../templates/admission'
+import type { CarriedField, Measure, Note, NoteType, Patient, Result, Status, SugarUnit, TempUnit, Todo, VitalSet } from '../types'
 import { statuses, Todos } from './Board'
+import { ExamRow } from './ExamRow'
 import { AddBox, Choice, Field } from './fields'
+import { EcgForm, ScanForms } from './Tests'
 
 const titles = {
   patient: 'Patient', complaint: 'C/O', history: 'History', vitals: 'Vitals', exam: 'O/E', tests: 'POCUS, ECG', labs: 'Labs', treatment: 'Treatment',
@@ -27,7 +31,6 @@ const reasons: [Note['reason'], string][] = [['', 'Not set'], ['routine', 'Routi
 const progresses = [['Better', 'Better'], ['Same', 'Same'], ['Worse', 'Worse']] as const
 const levels = [['A', 'Alert'], ['C', 'New confusion'], ['V', 'Responds to voice'], ['P', 'Responds to pain'], ['U', 'Unresponsive']] as const
 const scoreNames = { rr: 'resp', spo2: 'SpO₂', onOxygen: 'oxygen', sbp: 'BP', pulse: 'pulse', level: 'level', temp: 'temp' }
-const examStates = [['not_examined', 'Not examined'], ['normal', 'Normal'], ['abnormal', 'Abnormal']] as const
 const vitalFields: [VitalKey, string][] = [['sbp', 'BP upper'], ['dbp', 'BP lower'], ['pulse', 'Pulse, bpm'], ['rr', 'Resp, /min'], ['spo2', 'SpO₂, %']]
 
 function goTo(id: string) {
@@ -129,7 +132,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
     history: note.carried.includes('history') ? ['Check', 'carry'] : done(note.history, type === 'reassessment' ? note.complaint : ''),
     vitals: [vitals.takenAt === undefined ? '' : clock(vitals.takenAt)],
     exam: [`${examined} of ${shown.length}`],
-    tests: done(note.pocus, note.ecg),
+    tests: gaps.some(g => g.section === 'tests') ? ['Check', 'todo'] : done(scanLines(note).length ? 'yes' : '', note.pocus, ecgLines(note).length ? 'yes' : ''),
     labs: pending ? [`${pending} pending`, 'todo'] : done(...Object.entries(note.labs).map(([id, v]) => (id === 'gas' ? '' : v)), ...tests.map(r => r.value)),
     treatment: field('treatment'),
     problem: field('diagnosis'),
@@ -270,9 +273,9 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
           </div>
         </>)}
 
-        {section('tests', '', <>
-          <Field label="POCUS/FAST" rows={1} value={note.pocus} onChange={pocus => changeNote({ pocus })} />
-          <Field label="ECG interpretation" rows={1} value={note.ecg} onChange={ecg => changeNote({ ecg })} />
+        {section('tests', 'Nothing is filled in until you choose it', <>
+          <ScanForms note={note} onChange={changeNote} />
+          <EcgForm note={note} onChange={changeNote} time={<Time label="ECG taken at" value={note.ecgAt} onChange={ecgAt => changeNote({ ecgAt })} />} />
         </>)}
 
         {section('labs', '', <>
@@ -431,83 +434,6 @@ function Time({ label, value, look, onChange }: { label: string; value: number |
           onBlur={() => setDraft(undefined)} />
         {half && <button type="button" aria-label={`${half}, change to ${half === 'AM' ? 'PM' : 'AM'}`} onClick={() => onChange(atTime(`${time} ${half === 'AM' ? 'PM' : 'AM'}`, Date.now()))}>{half}</button>}
       </div>
-    </div>
-  )
-}
-
-interface ExamRowProps { template: ExamTemplate; exam: Exam | undefined; before?: string; onChange: (e: Exam) => void; score: Gcs; onScore: (g: Gcs) => void }
-
-function ExamRow({ template, exam = { state: 'not_examined', normal: '', abnormal: '', parts: {} }, before, onChange, score, onScore }: ExamRowProps) {
-  const [helper, setHelper] = useState(false)
-  const { state } = exam
-  const choose = (next: ExamState) => {
-    const parts = { ...exam.parts }
-    for (const [id, sentence] of Object.entries(template.normalParts ?? {})) {
-      if (next === 'normal' && !parts[id]?.trim()) parts[id] = sentence
-      if (next !== 'normal' && parts[id] === sentence) parts[id] = '' // a normal finding we filled in never stays behind
-    }
-    onChange({ ...exam, parts, state: next, normal: next === 'normal' && !exam.normal.trim() ? template.normal : exam.normal })
-  }
-  return (
-    <div className="exam">
-      <Choice legend={template.label} name={`exam-${template.id}`} options={examStates} value={state} onChange={choose} />
-      {template.id === 'neurological' && <button type="button" aria-expanded={helper} onClick={() => setHelper(!helper)}>GCS helper</button>}
-      {before && <p className="before">{before}</p>}
-      {state !== 'not_examined' && template.parts && (state === 'abnormal' || !template.partsOnlyAbnormal) && (
-        <div className="parts">
-          {template.parts.map(part => (
-            <fieldset key={part.label}>
-              {part.label && <legend>{part.label}</legend>}
-              <div>
-              {part.boxes.map(b => (
-                <label key={b.id}>
-                  {b.name && <span>{b.name}{b.hint && <small>{b.hint}</small>}</span>}
-                  <PartBox box={b} label={`${part.label} ${b.name}`.trim()} value={exam.parts[b.id] ?? ''} onChange={v => onChange({ ...exam, parts: { ...exam.parts, [b.id]: v } })} />
-                </label>
-              ))}
-              </div>
-            </fieldset>
-          ))}
-        </div>
-      )}
-      {state !== 'not_examined' && (
-        <textarea aria-label={template.parts ? `${template.label}, anything else` : `${template.label}, ${state}`} placeholder={template.parts && 'Anything else'} rows={state === 'abnormal' && !template.parts ? 2 : 1}
-          spellCheck autoComplete="off" value={exam[state]} onChange={e => onChange({ ...exam, [state]: e.target.value })} />
-      )}
-      {state === 'abnormal' && template.prompts && <p className="note">Think of: {template.prompts}</p>}
-      {helper && template.id === 'neurological' && <GcsHelper score={score} onChange={onScore} />}
-    </div>
-  )
-}
-
-function PartBox({ box, label, value, onChange }: { box: ExamBox; label: string; value: string; onChange: (v: string) => void }) {
-  if (!box.options) return <input aria-label={label} autoComplete="off" spellCheck value={value} onChange={e => onChange(e.target.value)} />
-  const known = !value || box.options.some(([v]) => v === value)
-  return (
-    <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">Not done</option>
-      {box.options.map(([v, shown]) => <option key={v} value={v}>{shown}</option>)}
-      {!known && <option value={value}>{value}</option>}
-    </select>
-  )
-}
-
-const scores = (max: number) => [...Array.from({ length: max }, (_, i) => [i + 1, String(i + 1)] as const), ['NT', 'NT'] as const] as (readonly [GcsScore, string])[]
-
-function GcsHelper({ score, onChange }: { score: Gcs; onChange: (g: Gcs) => void }) {
-  const result = gcs(score)
-  return (
-    <div className="gcs">
-      <Choice legend="Eyes" name="gcs-eyes" options={scores(4)} value={score.eyes} onChange={eyes => onChange({ ...score, eyes })} />
-      <Choice legend="Verbal" name="gcs-verbal" options={scores(5)} value={score.verbal} onChange={verbal => onChange({ ...score, verbal })} />
-      <Choice legend="Motor" name="gcs-motor" options={scores(6)} value={score.motor} onChange={motor => onChange({ ...score, motor })} />
-      <p role="status">
-        <b>{result ? `GCS ${result.text}` : 'Incomplete'}</b>{' '}
-        {result?.airwayAtRisk && <b className="error">Airway at risk</b>}
-        {result && result.total === undefined && 'No total, because a part was not testable (NT).'}
-        {!result && 'Choose all three. Nothing is added to the note until then.'}
-      </p>
-      <button type="button" onClick={() => onChange({})}>Clear GCS</button>
     </div>
   )
 }

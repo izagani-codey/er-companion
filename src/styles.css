@@ -104,3 +104,8 @@ small.block { display: block; } .tick { display: flex; gap: 8px; } :disabled { b
 main > section > .tick { margin-bottom: 6px; } section .choice { margin-bottom: 10px; } .exam .choice, .gcs .choice { margin: 0; } section > .choice legend { width: auto; margin-right: 14px; }
 .board .title > div { display: flex; gap: 8px; }
 .todo { color: var(--amber); } .done { color: var(--green); } .error { color: var(--red); font-size: 14px; }
+.scan { background: #fff; border: 1px solid var(--line); padding: 12px 14px; margin-bottom: 14px; } .scan h3 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; } .scan > button { margin: 10px 0; } .scan > .parts { margin-bottom: 10px; }
+.scan summary { cursor: pointer; font-weight: 600; } .scan[open] summary { margin-bottom: 10px; } .scan .exam .choice legend { width: 168px; }
+section > .add-ons { border-top: 0; padding: 0 0 12px; }
+.ready { margin-bottom: 14px; } .ready .field { margin-bottom: 6px; } .ready button { font-weight: 500; font-size: 13.5px; min-height: 30px; padding: 3px 10px; margin: 0 6px 6px 0; white-space: normal; text-align: left; }
+.parts input[type=checkbox] { min-height: 0 !important; min-width: 0; width: 18px; height: 18px; } .parts label:has([type=checkbox]) { min-height: 32px; flex-direction: row-reverse; justify-content: flex-end; color: var(--ink); cursor: pointer; } .parts label:has([type=checkbox]) span { white-space: normal; line-height: 1.25; }

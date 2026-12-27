@@ -1,6 +1,7 @@
 import { blankNote } from '../templates/admission'
 import type { CarriedField, Note, Patient } from '../types'
-import { linesOf, when, who } from './renderNote'
+import { who } from './renderNote'
+import { linesOf, when } from './text'
 import { clock } from './vitals'
 
 /**

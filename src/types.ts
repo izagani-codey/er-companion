@@ -49,8 +49,12 @@ export interface Note {
   complaint: string // reassessment: new complaints
   history: string // reassessment: what happened since last seen
   vitals: VitalSet
-  pocus: string
-  ecg: string
+  scans: Record<string, Record<string, string>> // the POCUS scans that were added, and the answers to their boxes
+  pocus: string // anything else about POCUS
+  ecgAt?: number
+  ecgBoxes: Record<string, string>
+  ecgRows: Record<string, Exam>
+  ecg: string // the interpretation
   labs: Record<string, string>
   treatment: string // discharge: everything advised in the earlier notes
   diagnosis: string
