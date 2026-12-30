@@ -6,6 +6,8 @@ The reassessment and discharge start from it, and the finished note builds itsel
 - **Works without internet.** The whole app is one file.
 - **Private.** Patients stay on your computer. The app's window is cut off from the internet.
 - **It saves as you type.** Each patient is deleted 48 hours after the last edit, unless you choose to keep it longer.
+- **Change the finished note by hand.** Click it and type. The form still fills in the rest, and if you later change the same line in
+  the form, the form's version is used and your words are shown above the note.
 - **Several patients at once,** each in its own tab, with a board that puts overdue reviews first.
 - **Copied text is marked** in blue until you check it. Examination findings are never copied into a new note.
 - **NEWS2 and MAP** are worked out from the vital signs, with the working shown. NEWS2 waits until every value is there, and is

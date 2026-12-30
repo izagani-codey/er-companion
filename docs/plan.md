@@ -119,3 +119,17 @@ These replace what earlier sections call "to be confirmed".
 - The reference cards were marked correct by an ER doctor. The ready-made picture notes came later and still carry the warning.
 - "Made-up patients only" is gone from the app and the README.
 - Still to come: the user's own discharge template.
+
+## Added in 0.9.0, from the user's feedback (30 Dec 2026)
+
+- **The finished note can be changed by hand.** `note/edits.ts` keeps the changes as line edits on top of what the form gives, so the
+  form goes on filling in the rest. `screens/Paper.tsx` is the box. Lines written by hand are green.
+- When the form changes a line that was changed by hand, the form wins, so an old number never stays in the note. The words that were
+  taken out are shown above the note until the user presses OK.
+- Changes by hand stay in that note. They do not go to the form, the reassessment or the discharge, and the box says so.
+- **The time of a note can be set** (`timeSet`, read with `timeOf`). It is never in the future and reaches a whole day back. Patients
+  stay in the order they were added.
+- The section menu can be hidden. The choice is remembered in `localStorage`, the only thing kept there.
+- Below 890 pixels wide the form is on top and the note under it. The smallest width is 500 pixels.
+- Reflex names start with a capital. Their answers are still saved under the small letters, so old patients keep them.
+- Going back to 0.8.0 loses nothing, but 0.8.0 does not show changes made by hand or a time that was set.
