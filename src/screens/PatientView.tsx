@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { timeOf } from '../note/text'
 import { clock } from '../note/vitals'
 import { removeNote, startNote } from '../patients'
 import type { NoteType, Patient } from '../types'
@@ -26,7 +27,7 @@ export function PatientView({ patient, all, onChange }: { patient: Patient; all:
   return (
     <Editor key={note.id} patient={patient} note={note} all={all} onChange={onChange}>
       <nav className="sheets" aria-label="Notes">
-        {patient.notes.map(n => <button key={n.id} type="button" className={n.type} aria-current={n === note || undefined} onClick={() => open(n.id)}>{names[n.type]} {clock(n.createdAt)}</button>)}
+        {patient.notes.map(n => <button key={n.id} type="button" className={n.type} aria-current={n === note || undefined} onClick={() => open(n.id)}>{names[n.type]} {clock(timeOf(n))}</button>)}
         {newest.type !== 'discharge' && <>
           <button type="button" className="start" onClick={() => start('reassessment')}>+ Reassessment</button>
           <button type="button" className="start" onClick={() => start('discharge')}>+ Discharge</button>

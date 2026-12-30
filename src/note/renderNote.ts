@@ -2,8 +2,9 @@ import { gcs } from '../calc/gcs'
 import { exams, panels, type ExamTemplate, type LabField } from '../templates/admission'
 import type { CarriedField, Exam, Note, Patient, Result, VitalSet } from '../types'
 import { scoreText, trendText } from './score'
+import { applyEdits } from './edits'
 import { ecgLines, scanLines, testGaps } from './renderTests'
-import { date, linesOf, when, type Line } from './text'
+import { date, linesOf, timeOf, when, type Line } from './text'
 import { bpFits, checkMeasure, checkNumber, checkVital, clock, otherUnit, vitalsText, type VitalKey } from './vitals'
 
 export interface Gap { section: string; message: string; looseEnd?: true }
@@ -53,7 +54,10 @@ const panelLines = (note: Note, time = '') => panels.flatMap(({ id, label, venou
 const resultList = (results: Result[]) => (results.length ? [results.map(r => `${r.test} ${r.value.trim()}`).join(', ')] : [])
 
 /** The one place a note becomes text. The preview shows these lines and Copy joins the same lines. */
-export function renderNote(p: Patient, note: Note): Line[] {
+export const renderNote = (p: Patient, note: Note): Line[] => applyEdits(fromForm(p, note), note.edits).lines
+
+/** The note as the form gives it, before any change made by hand. */
+export function fromForm(p: Patient, note: Note): Line[] {
   const out: Line[] = []
   const push = (lines: string[], more: Partial<Line> = {}) => out.push(...lines.map(text => ({ text, ...more })))
   const from = (field: CarriedField): Partial<Line> => (note.carried.includes(field) ? { carried: true } : {})
@@ -65,7 +69,7 @@ export function renderNote(p: Patient, note: Note): Line[] {
 
   const allergies = () => (p.allergies.trim() ? add('Allergies', p.allergies) : push(['Allergies: NOT RECORDED'], { missing: true }))
   const complaintAndHistory = () => { add('C/O', note.complaint, from('complaint')); push(linesOf(note.history).map(l => `- ${l}`), from('history')) }
-  const vitalsLine = (v: VitalSet, label = 'Vitals') => { const t = vitalsText(v); return t && `${label}${v.takenAt === undefined ? '' : ` ${when(v.takenAt, note.createdAt)}`}: ${[t, scoreText(p, v)].filter(Boolean).join(', ')}` }
+  const vitalsLine = (v: VitalSet, label = 'Vitals') => { const t = vitalsText(v); return t && `${label}${v.takenAt === undefined ? '' : ` ${when(v.takenAt, timeOf(note))}`}: ${[t, scoreText(p, v)].filter(Boolean).join(', ')}` }
   const examination = () => {
     const untouched: string[] = []
     for (const e of shownExams(note)) {
@@ -92,7 +96,7 @@ export function renderNote(p: Patient, note: Note): Line[] {
     add('Pending', pendingIn(p, note).map(r => r.test).join(', '), undefined, indent)
   }
 
-  push([`${note.type.toUpperCase()}  ${p.bedLabel.trim() ? `${p.bedLabel.trim()}  ` : ''}${date(note.createdAt)} ${clock(note.createdAt)}`])
+  push([`${note.type.toUpperCase()}  ${p.bedLabel.trim() ? `${p.bedLabel.trim()}  ` : ''}${date(timeOf(note))} ${clock(timeOf(note))}`])
 
   if (note.type === 'admission') {
     if (note.receivedIn.trim()) push([`Received in ${note.receivedIn.trim()}`])
@@ -125,7 +129,7 @@ export function renderNote(p: Patient, note: Note): Line[] {
     push([`O: ${vitalsLine(note.vitals)}`.trim()])
     const before = vitalsBefore(p, note)
     const trend = before && trendText(p, before, note.vitals)
-    if (trend) push([`   Trend since ${before.takenAt === undefined ? 'last time' : when(before.takenAt, note.createdAt)}: ${trend}`])
+    if (trend) push([`   Trend since ${before.takenAt === undefined ? 'last time' : when(before.takenAt, timeOf(note))}: ${trend}`])
     examination()
     add('What has changed', note.examChange, undefined, '   ')
     add('Fluid balance', note.fluid, undefined, '   ')
@@ -142,7 +146,7 @@ export function renderNote(p: Patient, note: Note): Line[] {
     allergies()
     add('K/C/O', p.knownCase)
     complaintAndHistory()
-    const time = (n: Note) => ` ${when(n.createdAt, note.createdAt)}`
+    const time = (n: Note) => ` ${when(timeOf(n), timeOf(note))}`
     const notes = p.notes.slice(0, place(p, note.id) + 1)
     for (const n of notes) { out.push(...scanLines(n, time(n))); add(`POCUS/FAST${time(n)}`, n.pocus) }
     for (const n of notes) out.push(...ecgLines(n, time(n)))

@@ -78,4 +78,6 @@ test('starting a reassessment on an untouched new patient replaces the empty adm
   expect(startNote(fresh, 'reassessment', now).notes.map(n => [n.type, n.summary])).toEqual([['reassessment', '']])
   const written = { ...fresh, notes: [{ ...fresh.notes[0]!, complaint: 'Pain' }] }
   expect(startNote(written, 'reassessment', now).notes.map(n => n.type)).toEqual(['admission', 'reassessment'])
+  const byHand = { ...fresh, notes: [{ ...fresh.notes[0]!, edits: [{ at: 1, was: [], now: ['Pain'] }] }] }
+  expect(startNote(byHand, 'reassessment', now).notes.map(n => n.type)).toEqual(['admission', 'reassessment'])
 })

@@ -118,3 +118,12 @@ test('without AM or PM, vital signs mean the last such time and a review means t
   expect(atTime('10:05', now, 'past')).toBe(new Date(2026, 11, 25, 22, 5).getTime())
   expect(atTime('9:55', now, 'future')).toBe(new Date(2026, 11, 25, 21, 55).getTime())
 })
+
+test('the time of a note is never in the future, and reaches a whole day back', () => {
+  const now = new Date(2026, 11, 26, 0, 20).getTime()
+  expect(atTime('11:40 pm', now, 'before')).toBe(new Date(2026, 11, 25, 23, 40).getTime())
+  expect(atTime('9:30 am', now, 'before')).toBe(new Date(2026, 11, 25, 9, 30).getTime())
+  expect(atTime('18:45', now, 'before')).toBe(new Date(2026, 11, 25, 18, 45).getTime())
+  expect(atTime('12:10 am', now, 'before')).toBe(new Date(2026, 11, 26, 0, 10).getTime())
+  expect(atTime('9:30', now, 'before')).toBe(new Date(2026, 11, 25, 21, 30).getTime())
+})

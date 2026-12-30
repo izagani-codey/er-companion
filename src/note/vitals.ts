@@ -69,8 +69,9 @@ export const clock = (at: number) => { const d = new Date(at), h = d.getHours();
 /**
  * Reads "6:45 pm", "645p", "7 pm" or "18:45", on the day nearest to `reference`, so night shifts cross midnight correctly.
  * "6:45" alone could be morning or evening: it means the last one before now, or for a review ('future') the next one.
+ * 'before' is for the time of a note: like 'past', and with AM or PM it is never in the future either.
  */
-export function atTime(typed: string, reference: number, look: 'past' | 'future' = 'past'): number | undefined {
+export function atTime(typed: string, reference: number, look: 'past' | 'future' | 'before' = 'past'): number | undefined {
   const [, hours, minutes, half] = typed.trim().match(/^(\d{1,2}?)(?:[:.]?(\d\d))?\s*(?:([ap])m?)?$/i) ?? []
   if (hours === undefined || (minutes === undefined && !half)) return undefined
   const [h, m] = [+hours, +(minutes ?? 0)]
@@ -79,9 +80,10 @@ export function atTime(typed: string, reference: number, look: 'past' | 'future'
     const at = new Date(reference).setHours(hour, m, 0, 0)
     return [at - 24 * HOUR, at, at + 24 * HOUR].find(t => t - reference > from * HOUR && t - reference <= to * HOUR)
   }
-  if (half) return on((h % 12) + (/p/i.test(half) ? 12 : 0), -12, 12)
-  if (h === 0 || h > 12 || hours.startsWith('0')) return on(h, -12, 12)
   const slack = 1 / 6 // ten minutes, for clocks that differ a little
-  const [from, to] = look === 'past' ? [slack - 12, slack] : [-slack, 12 - slack]
+  const day = look === 'before' ? [slack - 24, slack] as const : [-12, 12] as const
+  if (half) return on((h % 12) + (/p/i.test(half) ? 12 : 0), ...day)
+  if (h === 0 || h > 12 || hours.startsWith('0')) return on(h, ...day)
+  const [from, to] = look !== 'future' ? [slack - 12, slack] : [-slack, 12 - slack]
   return on(h % 12, from, to) ?? on((h % 12) + 12, from, to)
 }

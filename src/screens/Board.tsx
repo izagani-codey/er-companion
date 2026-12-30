@@ -1,6 +1,7 @@
 import { Fragment, useEffect } from 'react'
 import { renderNote, toText, who } from '../note/renderNote'
 import { scoreText } from '../note/score'
+import { timeOf } from '../note/text'
 import { clock } from '../note/vitals'
 import { howLong, keepLonger, reviewAt, sortForBoard, whenDue } from '../patients'
 import type { NoteType, Patient, Status } from '../types'
@@ -56,7 +57,7 @@ export function Board({ patients, now, onOpen, onAdd, onChange, onDelete }: Boar
                 <span><b>{lastDiagnosis(p) || 'No diagnosis yet'}</b>
                   <small>{[who(p), p.allergies.trim() && `allergies ${p.allergies.trim()}`].filter(Boolean).join(', ')}{!p.allergies.trim() && <>{who(p) && ', '}<b className="todo">allergies not recorded</b></>}</small>
                   {score && <small className="block">{score}</small>}
-                  {newest.type !== 'admission' && <small className="block">{newest.type === 'discharge' ? 'Discharge started' : 'Reassessed'} {clock(newest.createdAt)}</small>}</span>
+                  {newest.type !== 'admission' && <small className="block">{newest.type === 'discharge' ? 'Discharge started' : 'Reassessed'} {clock(timeOf(newest))}</small>}</span>
               </button>
               <select aria-label="Status" value={p.status} onChange={e => onChange(p.id, old => ({ ...old, status: e.target.value as Status }))}>
                 {statuses.map(([v, name]) => <option key={v} value={v}>{name}</option>)}

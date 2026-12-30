@@ -1,7 +1,7 @@
 import { blankNote } from '../templates/admission'
 import type { CarriedField, Note, Patient } from '../types'
 import { who } from './renderNote'
-import { linesOf, when } from './text'
+import { linesOf, timeOf, when } from './text'
 import { clock } from './vitals'
 
 /**
@@ -17,11 +17,11 @@ export function carryForward(p: Patient, type: 'reassessment' | 'discharge', now
     const complaint = linesOf(admission?.complaint ?? '')[0]
     const known = linesOf(p.knownCase).join(', ')
     copied.summary = p.notes.findLast(n => n.summary.trim())?.summary // as it was edited last time
-      ?? [who(p), known && `K/C/O ${known}`, admission && `admitted ${when(admission.createdAt, now)}${complaint ? ` with ${complaint}` : ''}`].filter(Boolean).join(', ')
+      ?? [who(p), known && `K/C/O ${known}`, admission && `admitted ${when(timeOf(admission), now)}${complaint ? ` with ${complaint}` : ''}`].filter(Boolean).join(', ')
   } else {
     copied.complaint = admission?.complaint ?? ''
     copied.history = p.notes.flatMap(n => (n === admission ? linesOf(n.history)
-      : [...linesOf(n.complaint).map(l => `New complaints: ${l}`), ...linesOf(n.history)].map(l => `${clock(n.createdAt)}: ${l}`))).join('\n')
+      : [...linesOf(n.complaint).map(l => `New complaints: ${l}`), ...linesOf(n.history)].map(l => `${clock(timeOf(n))}: ${l}`))).join('\n')
     copied.treatment = [...new Set(p.notes.flatMap(n => linesOf(n.advice)))].join('\n')
   }
 

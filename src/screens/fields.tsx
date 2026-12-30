@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 
-// Spellcheck is on while typing. The preview is not editable, so it never shows red lines.
+// Spellcheck is on while typing. The finished note shows no red lines until it is clicked to change it by hand.
 interface FieldProps { label: string; value: string; onChange: (v: string) => void; hint?: string; rows?: number; maxLength?: number; after?: ReactNode; carried?: { from: string; accept: string; onAccept: () => void } }
 
 export function Field({ label, value, onChange, hint, rows, maxLength, after, carried }: FieldProps) {

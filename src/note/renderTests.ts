@@ -2,7 +2,7 @@ import type { ExamBox, ExamPart } from '../templates/admission'
 import { ecgClashes, ecgParts, ecgRows } from '../templates/ecg'
 import { scanClashes, scans, titleOf, type ScanTemplate } from '../templates/scans'
 import type { Note } from '../types'
-import { linesOf, when, type Line } from './text'
+import { linesOf, timeOf, when, type Line } from './text'
 import { checkNumber } from './vitals'
 
 type Answers = Record<string, string>
@@ -68,7 +68,7 @@ export function ecgLines(note: Note, time = ''): Line[] {
   const parts = ecgParts.map(part => ({ part, text: partText(part, a) }))
   const skipped = [...parts.filter(x => !x.text).map(x => low(x.part.label)), ...ecgRows.filter(r => !looked.includes(r)).map(r => r.inList)]
   return [
-    ...plain([`ECG${ecgAt === undefined ? time : ` ${when(ecgAt, note.createdAt)}`}${a.for?.trim() ? ` (${a.for.trim()})` : ''}${a.reviewed ? `, ${a.reviewed}` : ''}:`]),
+    ...plain([`ECG${ecgAt === undefined ? time : ` ${when(ecgAt, timeOf(note))}`}${a.for?.trim() ? ` (${a.for.trim()})` : ''}${a.reviewed ? `, ${a.reviewed}` : ''}:`]),
     ...plain(parts.filter(x => x.text).map(x => `   ${cap(x.text)}`)),
     ...looked.flatMap((r): Line[] => {
       const { state, normal, abnormal } = rows[r.id]!

@@ -20,7 +20,8 @@ export interface ExamTemplate { id: string; label: string; inList: string; norma
 
 const one = (label: string, id: string): ExamPart => ({ label, boxes: [{ id, name: '' }] })
 const limbs = (label: string, id: string): ExamPart => ({ label, boxes: [{ id: `${id}-ul`, name: 'UL' }, { id: `${id}-ll`, name: 'LL' }] })
-const several = (label: string, names: (string | [name: string, hint: string])[]): ExamPart => ({ label, boxes: names.map(n => (typeof n === 'string' ? { id: n, name: n } : { id: n[0], name: n[0], hint: n[1] })) })
+// Answers are saved under the name in small letters, so a capital in a name never loses an old answer.
+const several = (label: string, names: (string | [name: string, hint: string])[]): ExamPart => ({ label, boxes: names.map(n => (typeof n === 'string' ? { id: n, name: n } : { id: n[0].toLowerCase(), name: n[0], hint: n[1] })) })
 
 const plantar = [['flexor', 'Flexor (normal in adults, negative Babinski)'], ['extensor (Babinski sign)', 'Extensor (Babinski sign)'], ['indifferent', 'Indifferent or equivocal']] as const
 const drift = [['normal', 'Normal'], ['positive', 'Positive'], ['positive, upwards', 'Positive, upwards'], ['positive, lateral', 'Positive, lateral'], ['positive, writhing', 'Positive, writhing'], ['bilateral drift', 'Bilateral drift']] as const
@@ -40,8 +41,8 @@ export const exams: ExamTemplate[] = [
     parts: [
       one('Pupils', 'pupils'), limbs('Tone', 'tone'), limbs('Power', 'power'),
       several('Reflexes', [
-        ['biceps', 'C5–C6'], ['brachioradialis', 'C5–C6'], ['triceps', 'C7 (C6–C8)'], ['finger flexors', 'C8'],
-        ['jaw jerk', 'cranial nerve V'], ['knee', 'L2–L4'], ['ankle', 'S1–S2'],
+        ['Biceps', 'C5–C6'], ['Brachioradialis', 'C5–C6'], ['Triceps', 'C7 (C6–C8)'], ['Finger flexors', 'C8'],
+        ['Jaw jerk', 'cranial nerve V'], ['Knee', 'L2–L4'], ['Ankle', 'S1–S2'],
       ]),
       { label: 'Plantar response', sides: true, boxes: [{ id: 'plantar-right', name: 'right', options: plantar }, { id: 'plantar-left', name: 'left', options: plantar }] },
       one('Sensation', 'sensation'), several('Coordination', ['finger-nose', 'heel-shin']), { label: 'Pronator drift', boxes: [{ id: 'drift', name: '', options: drift }] },
@@ -88,7 +89,7 @@ export const HOURS_48 = 48 * 60 * 60 * 1000
 
 export const blankNote = (type: NoteType, createdAt: number): Note => ({
   id: crypto.randomUUID(), type, createdAt, carried: [], summary: '', reason: '', examChange: '', fluid: '', progress: '', earlierIf: '', receivedIn: '', receivedBy: '', complaint: '', history: '', vitals: blankVitals,
-  scans: {}, pocus: '', ecgBoxes: {}, ecgRows: {}, ecg: '', labs: {}, treatment: '', diagnosis: '', advice: '', plan: '', exams: {}, addOns: [], gcs: {}, followUp: '',
+  scans: {}, pocus: '', ecgBoxes: {}, ecgRows: {}, ecg: '', labs: {}, treatment: '', diagnosis: '', advice: '', plan: '', exams: {}, addOns: [], gcs: {}, followUp: '', edits: [],
 })
 
 export const blankPatient = (now: number): Patient => ({

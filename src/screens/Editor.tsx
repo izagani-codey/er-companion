@@ -1,16 +1,18 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { gcs } from '../calc/gcs'
-import { checkLab, findGaps, findings, pendingIn, renderNote, shownExams, testsFor, toText, vitalsBefore } from '../note/renderNote'
+import { applyEdits, editsBetween } from '../note/edits'
+import { checkLab, findGaps, findings, fromForm, pendingIn, shownExams, testsFor, toText, vitalsBefore } from '../note/renderNote'
 import { bandText, scoreOf } from '../note/score'
 import { ecgLines, scanLines } from '../note/renderTests'
-import { linesOf, when } from '../note/text'
+import { linesOf, timeOf, when } from '../note/text'
 import { atTime, bpFits, checkMeasure, checkVital, clock, inOtherUnit, meanPressure, otherUnit, switchUnit, typeTemp, type VitalKey } from '../note/vitals'
 import { sameLabel } from '../patients'
 import { exams, panels, type ExamTemplate, type LabField } from '../templates/admission'
-import type { CarriedField, Measure, Note, NoteType, Patient, Result, Status, SugarUnit, TempUnit, Todo, VitalSet } from '../types'
+import type { CarriedField, Edit, Measure, Note, NoteType, Patient, Result, Status, SugarUnit, TempUnit, Todo, VitalSet } from '../types'
 import { statuses, Todos } from './Board'
 import { ExamRow } from './ExamRow'
 import { AddBox, Choice, Field } from './fields'
+import { Paper } from './Paper'
 import { EcgForm, ScanForms } from './Tests'
 
 const titles = {
@@ -31,6 +33,7 @@ const reasons: [Note['reason'], string][] = [['', 'Not set'], ['routine', 'Routi
 const progresses = [['Better', 'Better'], ['Same', 'Same'], ['Worse', 'Worse']] as const
 const levels = [['A', 'Alert'], ['C', 'New confusion'], ['V', 'Responds to voice'], ['P', 'Responds to pain'], ['U', 'Unresponsive']] as const
 const scoreNames = { rr: 'resp', spo2: 'SpO₂', onOxygen: 'oxygen', sbp: 'BP', pulse: 'pulse', level: 'level', temp: 'temp' }
+const HOUR = 60 * 60 * 1000
 const vitalFields: [VitalKey, string][] = [['sbp', 'BP upper'], ['dbp', 'BP lower'], ['pulse', 'Pulse, bpm'], ['rr', 'Resp, /min'], ['spo2', 'SpO₂, %']]
 
 function goTo(id: string) {
@@ -45,6 +48,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
   const { vitals, type } = note
   const { order, rename, start } = layout[type]
   const [active, setActive] = useState<SectionId>(start)
+  const [menu, setMenu] = useState(localStorage.menu !== 'hidden') // remembered for the next patient and the next day
   const [warn, setWarn] = useState(false)
   const [copyState, setCopyState] = useState<'idle' | 'done' | 'blocked'>('idle')
   const copyButton = useRef<HTMLButtonElement>(null)
@@ -71,10 +75,11 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
     if (!n) return undefined
     const { parts, free } = n.exams[e.id] ? findings(e, n.exams[e.id]!) : { parts: [], free: '' }
     const score = e.id === 'neurological' && gcs(n.gcs)
-    return `At ${when(n.createdAt, note.createdAt)}: ${[...parts, ...linesOf(free), ...(score ? [`GCS ${score.text}`] : [])].join('; ') || n.exams[e.id]?.state}`
+    return `At ${when(timeOf(n), timeOf(note))}: ${[...parts, ...linesOf(free), ...(score ? [`GCS ${score.text}`] : [])].join('; ') || n.exams[e.id]?.state}`
   }
 
-  const lines = renderNote(patient, note)
+  const form = fromForm(patient, note)
+  const { lines, lost } = applyEdits(form, note.edits)
   const text = toText(lines)
   const gaps = findGaps(patient, note)
   const looseEnds = gaps.filter(g => g.looseEnd)
@@ -100,6 +105,11 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [active])
+
+  const writeByHand = (typed: string) => changeNote({ edits: [...lost, ...editsBetween(form, typed.split('\n'))].sort((a, b) => a.at - b.at) })
+  const forget = (edit: Edit) => changeNote({ edits: note.edits.filter(e => e !== edit) })
+  const undoByHand = () => { if (confirm('Take out everything you changed by hand in this note?\n\nIt goes back to what the form says. There is no undo.')) changeNote({ edits: [] }) }
+  const showMenu = (on: boolean) => { localStorage.menu = on ? 'shown' : 'hidden'; setMenu(on) }
 
   const copy = async (anyway = false) => {
     if (looseEnds.length && !anyway) { setWarn(true); return }
@@ -152,7 +162,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
   )
 
   return (
-    <div className="editor">
+    <div className={menu ? 'editor' : 'editor slim'}>
       <div className="who">
         <strong>{patient.bedLabel.trim() || 'New patient'}</strong>
         <span>{patient.age}{patient.sex}</span>
@@ -161,12 +171,13 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
       </div>
 
       <nav aria-label="Sections">
-        {order.map(id => (
+        <button type="button" className="fold" aria-expanded={menu} onClick={() => showMenu(!menu)}>{menu ? 'Hide menu' : 'Show menu'}</button>
+        {menu && order.map(id => (
           <button key={id} type="button" aria-current={active === id || undefined} onClick={() => goTo(id)}>
             {title(id)} <span className={status[id][1]}>{status[id][0]}</span>
           </button>
         ))}
-        <p>Alt with Up or Down changes section. Alt with a number changes patient, and 0 is the board. Alt with R opens the reference. Ctrl with Enter copies the note.</p>
+        {menu && <p>Alt with Up or Down changes section. Alt with a number changes patient, and 0 is the board. Alt with R opens the reference. Ctrl with Enter copies the note.</p>}
       </nav>
 
       <main>
@@ -181,6 +192,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
               </select>
             </div>
           </div>
+          <Time label="Time of this note" look="before" near={Math.min(Date.now(), note.createdAt + 3 * HOUR)} value={timeOf(note)} onChange={timeSet => changeNote({ timeSet })} />
           {patient.sex !== 'M' && <label className="tick"><input type="checkbox" checked={patient.pregnant} onChange={e => changePatient({ pregnant: e.target.checked })} /> Pregnant</label>}
           <p className="note">A bed or chair, never a name. The app cannot tell if you type a name.</p>
           {type === 'reassessment' && <>
@@ -206,7 +218,7 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
           <Field label={type === 'reassessment' ? 'How the patient feels, new symptoms, pain, intake, urine, nursing concerns' : 'Each line starts with a dash in the note'} rows={type === 'reassessment' ? 2 : 3} {...carry('history', 'Fine as it is')} />
         </>)}
 
-        {section('vitals', was ? `Last set at ${when(was.takenAt ?? earlier[earlier.length - 1]!.createdAt, note.createdAt)} underneath${type === 'discharge' ? '. It prints unless you type a new set' : ''}` : '', <>
+        {section('vitals', was ? `Last set at ${when(was.takenAt ?? timeOf(earlier[earlier.length - 1]!), timeOf(note))} underneath${type === 'discharge' ? '. It prints unless you type a new set' : ''}` : '', <>
           <div className="vitals">
             {vitalFields.map(([key, name]) => (
               <div className="field" key={key}>
@@ -350,20 +362,20 @@ export function Editor({ patient, note, all, onChange, children }: EditorProps) 
 
       <aside aria-label="Finished note">
         <div className="gaps" role="status">
+          {lost.map((e, i) => (
+            <p key={i}><b className="todo">{e.now.length ? 'The form changed after you wrote this by hand, so it was taken out:' : 'The form brought back a line you had deleted:'}</b> {(e.now.length ? e.now : e.was).join(' ').trim()}{' '}
+              <button type="button" className="link" onClick={() => forget(e)}>OK</button></p>
+          ))}
           {note.carried.length > 0 && <>
             <p><b className="carry">{note.carried.length === 1 ? '1 thing' : `${note.carried.length} things`} carried over to check.</b></p>
             {note.carried.map(f => <button key={f} type="button" className="link" onClick={() => goTo(carriedNames[f][0])}>{carriedNames[f][1]}</button>)}
           </>}
-          {gaps.length === 0 ? !note.carried.length && <p><b className="done">Nothing missing.</b></p> : <>
+          {gaps.length === 0 ? !note.carried.length && !lost.length && <p><b className="done">Nothing missing.</b></p> : <>
             <p><b className="todo">{gaps.length === 1 ? '1 thing' : `${gaps.length} things`} to check.</b></p>
             {gaps.map(g => <button key={g.message} type="button" className="link" onClick={() => goTo(g.section)}>{g.message}</button>)}
           </>}
         </div>
-        <div className={`paper ${type}`} ref={paper}>
-          {lines.map((l, i) => (
-            <div key={i} className={l.missing ? 'missing' : l.carried && 'blue'} style={{ '--in': l.text.search(/\S/) } as CSSProperties}><span>{l.text}</span></div>
-          ))}
-        </div>
+        <Paper type={type} lines={lines} changed={note.edits.length > 0} paper={paper} onType={writeByHand} onUndo={undoByHand} />
         {warn && looseEnds.length > 0 && (
           <div className="warn" role="alert">
             <b>{looseEnds.length === 1 ? looseEnds[0]!.message : `${looseEnds.length} loose ends are still open`}.</b>
@@ -416,10 +428,11 @@ function LabBox({ field, vein, value, was, onChange }: { field: LabField; vein: 
 }
 
 /** Reads "6:45 pm", "645p" or "18:45". The button shows AM or PM and swaps it, because "6:45" alone has to be guessed. */
-function Time({ label, value, look, onChange }: { label: string; value: number | undefined; look?: 'future'; onChange: (at: number | undefined) => void }) {
+function Time({ label, value, look, near, onChange }: { label: string; value: number | undefined; look?: 'future' | 'before'; near?: number; onChange: (at: number | undefined) => void }) {
   const [draft, setDraft] = useState<string>() // only while typing
   const id = useId()
-  const wrong = !!draft?.trim() && atTime(draft, Date.now(), look) === undefined
+  const read = (typed: string) => atTime(typed, near ?? Date.now(), look)
+  const wrong = !!draft?.trim() && read(draft) === undefined
   const [time, half] = value === undefined ? ['', ''] : clock(value).split(' ')
   return (
     <div className="field time">
@@ -428,11 +441,11 @@ function Time({ label, value, look, onChange }: { label: string; value: number |
         <input id={id} placeholder="6:45" maxLength={8} autoComplete="off" aria-invalid={wrong} value={draft ?? time}
           onChange={e => {
             setDraft(e.target.value)
-            const at = atTime(e.target.value, Date.now(), look)
+            const at = read(e.target.value)
             if (at !== undefined || !e.target.value.trim()) onChange(at)
           }}
           onBlur={() => setDraft(undefined)} />
-        {half && <button type="button" aria-label={`${half}, change to ${half === 'AM' ? 'PM' : 'AM'}`} onClick={() => onChange(atTime(`${time} ${half === 'AM' ? 'PM' : 'AM'}`, Date.now()))}>{half}</button>}
+        {half && <button type="button" aria-label={`${half}, change to ${half === 'AM' ? 'PM' : 'AM'}`} onClick={() => onChange(read(`${time} ${half === 'AM' ? 'PM' : 'AM'}`))}>{half}</button>}
       </div>
     </div>
   )

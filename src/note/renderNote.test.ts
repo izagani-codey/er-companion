@@ -2,7 +2,8 @@ import { expect, test } from 'vitest'
 import { blankPatient, blankVitals, exams } from '../templates/admission'
 import type { Exam, Note, Patient, Result } from '../types'
 import { carryForward } from './carryForward'
-import { findGaps, renderNote, toText } from './renderNote'
+import { editsBetween } from './edits'
+import { findGaps, fromForm, renderNote, toText } from './renderNote'
 import { scoreOf } from './score'
 
 const at = (h: number, m: number) => new Date(2026, 11, 25, h, m).getTime()
@@ -79,7 +80,7 @@ test('neurological prints each part that was filled in, and nothing for the rest
       Pupils: BL equally reactive
       Tone: UL normal, LL increased
       Power: UL 5/5
-      Reflexes: knee 2+
+      Reflexes: Knee 2+
       Coordination: heel-shin impaired
       Slurred speech
    Not examined: PICCLE, CVS, respiratory, abdomen, skin`)
@@ -280,7 +281,7 @@ test('plantar response names each side, or both at once', () => {
   const neuro = (parts: Record<string, string>) => text(patient({}, { exams: { neurological: exam('abnormal', '', parts) } }))
   expect(neuro({ 'plantar-right': 'flexor', 'plantar-left': 'extensor (Babinski sign)' })).toContain('Plantar response: right flexor, left extensor (Babinski sign)')
   expect(neuro({ 'plantar-right': 'flexor', 'plantar-left': 'flexor' })).toContain('Plantar response: flexor on both sides')
-  expect(neuro({ brachioradialis: '2+', 'jaw jerk': 'normal', drift: 'positive, upwards' })).toContain('Reflexes: brachioradialis 2+, jaw jerk normal\n      Pronator drift: positive, upwards')
+  expect(neuro({ brachioradialis: '2+', 'jaw jerk': 'normal', drift: 'positive, upwards' })).toContain('Reflexes: Brachioradialis 2+, Jaw jerk normal\n      Pronator drift: positive, upwards')
 })
 
 test('labs print their interpretation, and a venous gas is never called arterial', () => {
@@ -355,4 +356,22 @@ Advice: Return if fever
 Follow-up: Surgical clinic, 2 weeks`)
   expect(findGaps(p, last(p)).filter(g => g.looseEnd).map(g => g.message)).toEqual(['ultrasound is pending with no follow-up', 'To-do still open: Call surgeon'])
   expect(findGaps(p, p.notes[0]!).filter(g => g.looseEnd)).toEqual([])
+})
+
+test('the time of a note can be set by hand, and the notes after it use that time', () => {
+  const p = admitted({}, { timeSet: at(17, 55) })
+  expect(text(p)).toMatch(/^ADMISSION  Bed 4  25\/12\/2026 5:55 PM\n/)
+  expect(text(next(p, 'reassessment', at(22, 10)))).toContain('admitted 5:55 PM with')
+  const again = next(p, 'reassessment', at(22, 10), { history: 'Pain worse', timeSet: at(21, 30), labs: { na: '140' } })
+  expect(last(next(again, 'discharge', at(23, 0))).history).toContain('9:30 PM: Pain worse')
+  expect(text(next(again, 'discharge', at(23, 0)))).toContain('Chem8 9:30 PM: Na 140')
+})
+
+test('a note changed by hand is what gets printed, copied and checked', () => {
+  const p = admitted()
+  const n = last(p)
+  const mine = toText(fromForm(p, n)).replace('IV fluids', 'IV fluids, call 7771234')
+  const changed = { ...n, edits: editsBetween(fromForm(p, n), mine.split('\n')) }
+  expect(toText(renderNote(p, changed))).toBe(mine)
+  expect(findGaps(p, changed).map(g => g.message)).toContain('7771234 looks like a phone number')
 })

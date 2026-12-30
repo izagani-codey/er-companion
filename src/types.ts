@@ -33,10 +33,14 @@ export type Status = 'active' | 'awaiting_results' | 'referred' | 'ready_to_go'
 export type NoteType = 'admission' | 'reassessment' | 'discharge'
 export type CarriedField = 'summary' | 'complaint' | 'history' | 'treatment' | 'diagnosis'
 
+/** One change made by hand in the finished note. `was` are the form's lines it replaced, `after` and `before` the lines around it. */
+export interface Edit { at: number; after?: string; before?: string; was: string[]; now: string[] }
+
 export interface Note {
   id: string
   type: NoteType
   createdAt: number
+  timeSet?: number // the time of the note when it was set by hand; read it with timeOf
   carried: CarriedField[] // came from an earlier note and nobody has checked it yet
   summary: string // reassessment: background in one line
   reason: '' | 'routine' | 'asked to review' | 'deterioration' | 'tracing after labs' | 're-evaluation' // reassessment, like the next four
@@ -65,6 +69,7 @@ export interface Note {
   gcs: Gcs
   nextReviewAt?: number
   followUp: string // discharge
+  edits: Edit[]
   copied?: { text: string; at: number }
 }
 
